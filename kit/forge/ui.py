@@ -41,6 +41,11 @@ class Forge(tk.Tk):
         st.map("TButton", background=[("active", "#2a313b"), ("disabled", "#191c21")], foreground=[("disabled", "#5a616d")])
         st.configure("Go.TButton", background=ACCENT, foreground=BG, font=("Segoe UI Semibold", 10))
         st.map("Go.TButton", background=[("active", "#dcb955"), ("disabled", "#4a4230")])
+        st.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", INK)], background=[("readonly", PANEL)]); st.configure("TCombobox", arrowcolor=INK)
+        st.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=INK, rowheight=26, borderwidth=0); st.map("Treeview", background=[("selected", "#33405a")], foreground=[("selected", INK)])
+        st.configure("Treeview.Heading", background=BG, foreground=DIM, borderwidth=0); st.map("Treeview.Heading", background=[("active", BG)])
+        st.configure("TEntry", insertcolor=INK, bordercolor="#2a313b", lightcolor=PANEL, darkcolor=PANEL)
+        for k, v in (("background", PANEL), ("foreground", INK), ("selectBackground", "#33405a"), ("selectForeground", INK)): self.option_add("*TCombobox*Listbox." + k, v)
         self.q = queue.Queue(); self.busy = False; self.grids = []; self.pick = None; self.livery_dir = None
         self.auto_name = ""; self.ref = None; self.photos = []
 
