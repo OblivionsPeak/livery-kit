@@ -1,0 +1,114 @@
+{
+  "id": "porsche963gtp",
+  "name": "Porsche 963 GTP",
+  "paint_folder": "porsche963gtp",
+  "size": 2048,
+  "template": "Porsche 963 GTP.psd",
+  "decal_layers": [
+    "Pitboard",
+    "Car_decal"
+  ],
+  "wire_layer": "Wire",
+  "zones": {
+    "side_upper_l": 172,
+    "side_upper_r": 59,
+    "side_lower_l": 184,
+    "side_lower_r": 29,
+    "shoulder_l": [
+      168,
+      167
+    ],
+    "shoulder_r": [
+      73,
+      91
+    ],
+    "front_side_l": [
+      171,
+      161,
+      186,
+      203
+    ],
+    "front_side_r": [
+      66,
+      70,
+      47,
+      28
+    ],
+    "nose": 76,
+    "roof": 103,
+    "engine_cover": 95,
+    "fin_l": 2,
+    "fin_r": 27,
+    "wing": [
+      165,
+      166
+    ]
+  },
+  "mirrors": {
+    "body": {
+      "axis_sum": 2215,
+      "onto": "upper",
+      "pairs": [
+        [
+          172,
+          59
+        ],
+        [
+          184,
+          29
+        ],
+        [
+          168,
+          73
+        ],
+        [
+          167,
+          91
+        ],
+        [
+          171,
+          66
+        ],
+        [
+          161,
+          70
+        ],
+        [
+          186,
+          47
+        ],
+        [
+          203,
+          28
+        ],
+        [
+          182,
+          68
+        ],
+        [
+          199,
+          52
+        ],
+        [
+          173,
+          71
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Mapped 2026-12-22 from the template only (no sim screenshots yet): bounding boxes, Number/Sponsor Locations layers, template decal text.",
+    "Body mirror axis_sum 2215 (y' = 2215 - y) for every side pair; nose 76, engine cover 95 and roof 103 are symmetric about y 1107.5.",
+    "Fin: 27 is 2 reflected: a point (x2, y2) on 2 is (X = 262 - y2, Y = 822 - x2) on 27. Assumed: 2 = left side, tapered end (small x) = front, top edge = small y.",
+    "Number location on the rear flank in front of the rear arch: x 1480-1610, y 1832-1888 (left) / y 327-383 (right). Nose number x 624-730, y 1030-1180.",
+    "Front wheel louvre opening in the nose top about x 577-837; rear arch x 1610-1900."
+  ],
+  "orientation": {
+    "nose": "-x (small x is the front)",
+    "left_side": "lower half of the sheet, upright",
+    "right_side": "upper half, rot 180 for text (template HYBRID/WeatherTech read that way)",
+    "top_text": "rot -90 matches the template PORSCHE on the roof and wing",
+    "fin_r": "text rot -90 (top of fin is +x on panel 27), assumed"
+  },
+  "number_shift": {"3": [-62, 0]}
+}

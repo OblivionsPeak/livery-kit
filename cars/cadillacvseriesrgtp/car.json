@@ -1,0 +1,171 @@
+{
+ "id": "cadillacvseriesrgtp",
+ "name": "Cadillac V-Series.R GTP",
+ "paint_folder": "cadillacvseriesrgtp",
+ "size": 2048,
+ "template": "Cadillac VSeriesR GTP.psd",
+ "decal_layers": [
+  "Pitboard",
+  "Color Change",
+  "Car Decal"
+ ],
+ "wire_layer": "Wire",
+ "zones": {
+  "side_l": 136,
+  "side_r": 53,
+  "front_fender_l": 142,
+  "front_fender_r": 70,
+  "hood": 86,
+  "body_top": 87,
+  "fin_l": 56,
+  "fin_r": 6,
+  "pod_top_l": [
+   139,
+   164,
+   161,
+   158,
+   143
+  ],
+  "pod_top_r": [
+   78,
+   69,
+   72,
+   74,
+   83
+  ],
+  "pod_bits_l": [
+   137,
+   140,
+   149,
+   163,
+   167
+  ],
+  "pod_bits_r": [
+   85,
+   82,
+   79,
+   64,
+   65
+  ],
+  "endplates": [
+   3,
+   4,
+   7,
+   8
+  ],
+  "wing": [
+   173,
+   176,
+   16,
+   62
+  ]
+ },
+ "mirrors": {
+  "body": {
+   "axis_sum": 2240,
+   "onto": "upper",
+   "pairs": [
+    [
+     136,
+     53
+    ],
+    [
+     142,
+     70
+    ],
+    [
+     86,
+     86
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     139,
+     78
+    ],
+    [
+     137,
+     85
+    ],
+    [
+     143,
+     83
+    ],
+    [
+     140,
+     82
+    ],
+    [
+     149,
+     79
+    ],
+    [
+     156,
+     80
+    ],
+    [
+     157,
+     81
+    ],
+    [
+     158,
+     74
+    ],
+    [
+     161,
+     72
+    ],
+    [
+     162,
+     71
+    ],
+    [
+     163,
+     64
+    ],
+    [
+     164,
+     69
+    ],
+    [
+     167,
+     65
+    ],
+    [
+     117,
+     110
+    ]
+   ]
+  },
+  "fin": {
+   "axis_sum": 555,
+   "onto": "upper",
+   "pairs": [
+    [
+     56,
+     6
+    ]
+   ]
+  }
+ },
+ "notes": [
+  "Calibrated 2026-12-15 from sim screenshots. Mirror rules measured from panel bounding boxes.",
+  "Mirrors, wing plane and rear panels not yet identified.",
+  "Logos under the side window do not fit: on the right side the glass reaches down to about y 836 and hides them. The winglet behind the cabin crosses body_top at about y 1315-1335 (x 1430-1600)."
+ ],
+ "orientation": {
+  "nose": "-x (small x is the front)",
+  "left_side": "lower half of the sheet, upright",
+  "right_side": "upper half, appears rotated 180 on the car: place text with rot 180",
+  "hood_text": "rot -90 reads from the front of the car",
+  "fin_r": "text needs rot 180 (seen in sim: a vertical flip reads backwards)"
+ },
+ "landmarks": {
+  "number_side_l": "about x 384-512, y 1536-1664 (front fender, behind the wheel)",
+  "number_hood": "about x 384-512, y 1050-1190",
+  "led_position_panel_l": "side, about x 1480-1560, y 1930-2000",
+  "side_visible_rows": "side_l y > ~1750 is the flank; above that wraps onto the top deck"
+ }
+}

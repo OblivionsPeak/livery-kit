@@ -1,0 +1,87 @@
+{
+  "id": "caterham420r",
+  "name": "Caterham Seven 420R",
+  "paint_folder": "caterham caterham420r",
+  "size": 2048,
+  "template": "Caterham 420R.psd",
+  "decal_layers": [
+    "Color Change Logos",
+    "Car_decal"
+  ],
+  "wire_layer": "Wire",
+  "zones": {
+    "side_l": [
+      136
+    ],
+    "side_r": [
+      12
+    ],
+    "hood": [
+      50
+    ],
+    "rear_deck": [
+      41
+    ],
+    "rear_panel": [
+      42
+    ],
+    "rear_wings": [
+      1,
+      4
+    ],
+    "front_wings": [
+      3,
+      5
+    ],
+    "sill_l": [
+      137
+    ],
+    "sill_r": [
+      21
+    ]
+  },
+  "mirrors": {
+    "body": {
+      "axis_sum": 2520,
+      "onto": "upper",
+      "pairs": [
+        [
+          136,
+          12
+        ],
+        [
+          50,
+          50
+        ],
+        [
+          41,
+          41
+        ],
+        [
+          42,
+          42
+        ],
+        [
+          137,
+          21
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Confirmed in the sim 2026-12-16: sides, hood and rear orientation.",
+    "Hood side = strip above y 1784 on the left side panel; body side below it.",
+    "Race number (sim drawn) covers about x 735-893, y 1785-1950 on both sides; driver name x 970-1155, y 1815-1843; nose number on the front of the hood.",
+    "Front wing and wheel hide the body side for x < 565; on the hood-side strip keep art at x > 500. Rear wing hides x > 1500.",
+    "Right side only: exhaust covers y > 1915 for x 1000-1450 and y > 1965 for x 750-1000.",
+    "rear_deck (41) is really the upright tail panel: visible x 1246-1522, up = -x, so art there needs rot +90. Roll cage legs cross its upper part.",
+    "Measured: the showroom shows matte paint on the sides at about 0.66 of the painted RGB value, so paint light colours lighter than they should look."
+  ],
+  "orientation": {
+    "nose": "-x (left edge)",
+    "centreline_y": 1260,
+    "left_side": "lower half (island 136), upright",
+    "right_side": "vertical mirror of the left, y' = 2520 - y, text rot 180",
+    "hood_text": "rot -90 reads from the front"
+  }
+}

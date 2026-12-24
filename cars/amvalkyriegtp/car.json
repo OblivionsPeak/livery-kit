@@ -1,0 +1,127 @@
+{
+  "id": "amvalkyriegtp",
+  "name": "Aston Martin Valkyrie GTP",
+  "paint_folder": "amvalkyriegtp",
+  "size": 2048,
+  "template": "212_template_AMGTPV / Aston Martin Valkyrie GTP.psd",
+  "decal_layers": [
+    "Pitboard",
+    "Car_decal",
+    "Color Change Logos"
+  ],
+  "wire_layer": "Wire",
+  "orientation": {
+    "nose": "-x (left edge)",
+    "centreline_y": 1333,
+    "left_side": "below the centreline (y > 1333), upright",
+    "right_side": "vertical mirror of the left, y' = 2666 - y (reads rotated 180)",
+    "outward": "farther from the centreline = lower on the car",
+    "engine_cover": "island 18, own centreline y = 367.5, roof front at x = 0"
+  },
+  "zones": {
+    "body": [
+      99
+    ],
+    "sill_l": [
+      224
+    ],
+    "sill_r": [
+      88
+    ],
+    "front_fender_l": [
+      196
+    ],
+    "front_fender_r": [
+      89
+    ],
+    "roof": [
+      18
+    ],
+    "fin_l": [
+      57
+    ],
+    "fin_r": [
+      37
+    ],
+    "endplate_l": [
+      63
+    ],
+    "endplate_r": [
+      64
+    ],
+    "rear_spine": [
+      146
+    ]
+  },
+  "mirrors": {
+    "body": {
+      "axis_sum": 2666,
+      "onto": "upper",
+      "pairs": [
+        [
+          99,
+          99
+        ],
+        [
+          224,
+          88
+        ],
+        [
+          196,
+          89
+        ]
+      ]
+    },
+    "roof": {
+      "axis_sum": 735,
+      "onto": "upper",
+      "pairs": [
+        [
+          18,
+          18
+        ],
+        [
+          57,
+          37
+        ]
+      ]
+    }
+  },
+  "landmarks": {
+    "number_plate_nose": [
+      137,
+      1275,
+      270,
+      1395
+    ],
+    "number_plate_sill_l": [
+      1180,
+      1894,
+      1305,
+      2041
+    ],
+    "front_arch_l": {
+      "cx": 411,
+      "cy": 1928,
+      "r": 156
+    },
+    "air_jack_l": [
+      1308,
+      1777
+    ],
+    "hidden": [
+      "sill_l/sill_r for x > 1305: tucks into the side vent, not visible"
+    ],
+    "fin_banner_l": [
+      1208,
+      396,
+      1545,
+      465
+    ]
+  },
+  "notes": [
+    "The cockpit is a hole in the body island. Car_decal carries the carbon panels (about 11% of the sheet).",
+    "Shoulder line (knot band height) is about 300 px out from the centreline.",
+    "Text on the right side must be drawn separately and rotated 180."
+  ]
+}

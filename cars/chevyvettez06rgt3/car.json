@@ -1,0 +1,95 @@
+{
+  "id": "chevyvettez06rgt3",
+  "name": "Chevrolet Corvette Z06 GT3.R",
+  "paint_folder": "chevyvettez06rgt3",
+  "size": 2048,
+  "template": "Chevrolet Corvette Z06 GT3r.psd",
+  "decal_layers": [
+    "Color Change Logos",
+    "Car_decal"
+  ],
+  "wire_layer": "Wire",
+  "zones": {
+    "body": 129,
+    "front": 142,
+    "hood_centre": 151,
+    "quarter_l": 167,
+    "quarter_r": 108,
+    "bumper_side_l": 180,
+    "bumper_side_r": 133,
+    "rear_bumper": 5,
+    "rear_centre": 42,
+    "wing_top": 85,
+    "wing_under": 84,
+    "banner_strips": [
+      149,
+      150
+    ]
+  },
+  "mirrors": {
+    "body": {
+      "axis_sum": 2718,
+      "onto": "upper",
+      "pairs": [
+        [
+          129,
+          129
+        ],
+        [
+          142,
+          142
+        ],
+        [
+          151,
+          151
+        ],
+        [
+          167,
+          108
+        ],
+        [
+          180,
+          133
+        ],
+        [
+          168,
+          135
+        ],
+        [
+          185,
+          143
+        ],
+        [
+          186,
+          134
+        ],
+        [
+          165,
+          145
+        ],
+        [
+          148,
+          148
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Calibrated 2026-12-15 from sim screenshots. Mirror axis measured from panel bounding boxes.",
+    "Mirrors, splitter and wing endplates not yet identified."
+  ],
+  "orientation": {
+    "nose": "-x (small x is the front)",
+    "left_side": "lower part of the sheet, upright",
+    "right_side": "upper part, appears rotated 180 on the car: place text with rot 180",
+    "hood_roof_text": "rot -90 should read from the front (worked out from geometry, unconfirmed in sim)",
+    "rear_bumper": "top right of the sheet, upright seen from behind",
+    "wing_top": "island 85; rot 180 should read from behind (unconfirmed)"
+  },
+  "landmarks": {
+    "number_side_l": "about x 896-1024, y 1700-1850 (door)",
+    "number_rear": "about x 1408-1500, y 100-250",
+    "side_intake_l": "between door and rear quarter, about x 1250-1450",
+    "body_note": "island 129 is one piece: roof, both doors and rear deck. Doors are roughly y > 1600 (left) and y < 1118 (right)."
+  }
+}

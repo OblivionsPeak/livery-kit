@@ -1,0 +1,166 @@
+{
+ "id": "dallarap217",
+ "name": "Dallara P217 LMP2",
+ "paint_folder": "dallarap217",
+ "size": 2048,
+ "template": "128_template_P217 / Dallara P217.psd",
+ "decal_layers": [
+  "Car_decal",
+  "Color Change Logos"
+ ],
+ "wire_layer": "Wire",
+ "orientation": {
+  "nose": "+x (right edge)",
+  "centreline_y": 1024,
+  "right_side": "below the centreline (y > 1024), upright",
+  "left_side": "vertical mirror of the right, y' = 2048 - y",
+  "outward": "farther from the centreline = lower on the car"
+ },
+ "zones": {
+  "flank": [
+   115
+  ],
+  "deck_r": [
+   162
+  ],
+  "deck_l": [
+   69
+  ],
+  "sill_r": [
+   208
+  ],
+  "sill_l": [
+   25
+  ],
+  "rear_fender_r": [
+   200
+  ],
+  "rear_fender_l": [
+   40
+  ],
+  "outer_deck_r": [
+   222
+  ],
+  "outer_deck_l": [
+   6
+  ],
+  "nose": [
+   125
+  ],
+  "screen": [
+   130
+  ],
+  "scoop": [
+   135
+  ],
+  "fender_top_r": [
+   158
+  ],
+  "fender_top_l": [
+   109
+  ],
+  "endplate_a": [
+   142
+  ],
+  "endplate_b": [
+   114
+  ],
+  "wing": [
+   5,
+   167,
+   116,
+   76,
+   39
+  ],
+  "mirrors": [
+   1,
+   10
+  ],
+  "rear_bits": [
+   146,
+   136
+  ]
+ },
+ "mirrors": {
+  "body": {
+   "axis_sum": 2048,
+   "onto": "upper",
+   "pairs": [
+    [
+     115,
+     115
+    ],
+    [
+     125,
+     125
+    ],
+    [
+     130,
+     130
+    ],
+    [
+     135,
+     135
+    ],
+    [
+     136,
+     136
+    ],
+    [
+     162,
+     69
+    ],
+    [
+     208,
+     25
+    ],
+    [
+     200,
+     40
+    ],
+    [
+     222,
+     6
+    ],
+    [
+     158,
+     109
+    ],
+    [
+     146,
+     124
+    ]
+   ]
+  }
+ },
+ "landmarks": {
+  "number_plate_side_r": [
+   1270,
+   1710,
+   1385,
+   1790
+  ],
+  "number_plate_nose": [
+   1810,
+   970,
+   1880,
+   1080
+  ],
+  "engine_cover_banner_r": [
+   434,
+   1048,
+   783,
+   1141
+  ],
+  "door_shut_line_r_x": 1050,
+  "fin_spine_y": 1024
+ },
+ "notes": [
+  "flank = engine cover sides + cockpit; rows y 1024-1359 are what you see in the right side view.",
+  "deck = sidepod top; its outer rim is the white middle of the side view.",
+  "Wing endplates (142, 114) are not a mirror pair on the sheet; paint each directly.",
+  "Text on the left side must be drawn separately (a mirrored copy reads backwards).",
+  "Windshield panel (screen, 130) touches the nose (125) on the car, but the sheet leaves 49 px between them in x: shift art on the screen by +49 so it runs across the joint.",
+  "Left side only: round filler cap at about (984, 768), radius 30; keep logos off it."
+ ]
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "key": "auto1",
+    "label": "Overhead"
+  },
+  {
+    "key": "auto2",
+    "label": "Front"
+  },
+  {
+    "key": "auto3",
+    "label": "Front 3/4"
+  },
+  {
+    "key": "auto4",
+    "label": "Rear 3/4"
+  }
+]

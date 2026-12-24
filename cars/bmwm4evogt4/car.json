@@ -1,0 +1,90 @@
+{
+  "id": "bmwm4evogt4",
+  "name": "BMW M4 GT4 EVO",
+  "paint_folder": "bmwm4evogt4",
+  "size": 2048,
+  "template": "BMW M4 EVO GT4.psd",
+  "decal_layers": [
+    "Car_decal"
+  ],
+  "wire_layer": "Wire",
+  "zones": {
+    "side_l": 12,
+    "side_r": 1,
+    "front": 4,
+    "hood": 7,
+    "roof": 8,
+    "rear_deck": 10,
+    "boot_lip": 9,
+    "tailgate": 11,
+    "rear_bumper": 6,
+    "wing_top_or_under": [
+      23,
+      21
+    ],
+    "headlight_strip_l": 13,
+    "headlight_strip_r": 5
+  },
+  "mirrors": {
+    "body": {
+      "axis_sum": 1530,
+      "onto": "upper",
+      "pairs": [
+        [
+          12,
+          1
+        ],
+        [
+          13,
+          5
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          11,
+          11
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Measured 2026-12-16 from the template's own IMSA LOGOS, Number Blocks and Wire layers, not from sim screenshots.",
+    "Wing, splitter, mirrors and sills are trim the template paints black/carbon."
+  ],
+  "orientation": {
+    "nose": "-x (small x is the front)",
+    "left_side": "lower part of the sheet, upright",
+    "right_side": "upper part, rot 180 for text",
+    "front_hood_roof_banner_text": "rot -90 (reads from in front of the car)",
+    "rear_text": "rot 90 (reads from behind)"
+  },
+  "landmarks": {
+    "number_side_l": "iRacing stamps the number at x 781-880, y 1290-1357 (right side: y 174-242)",
+    "number_rear": "x 1751-1815, y 803-881",
+    "windshield_banner": "front strip of the roof panel, x 804-905",
+    "side_box": "x 1303-1401, y 1206-1283 behind the door is a separate part: keep lettering clear of it",
+    "sill": "black trim from about y 1447 down"
+  }
+}

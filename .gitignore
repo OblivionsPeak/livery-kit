@@ -1,0 +1,15 @@
+# yours: customer ID, paint backups, liveries, downloads
+config.json
+backups/
+liveries/
+.tp-pending/
+.venv/
+ComfyUI_windows_portable/
+*.7z
+*.part
+# test paints and raw screenshots of the whole iRacing window
+calib/
+# copied out of iRacing's own templates, never shared; the camera views beside them are
+cars/*/local/*
+!cars/*/local/views/
+__pycache__/
