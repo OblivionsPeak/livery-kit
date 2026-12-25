@@ -33,6 +33,11 @@ class Layouts(unittest.TestCase):
         names, p = Y.extract(Psd(good, team, one), log=lambda m: None)
         self.assertEqual(names, ["a"]); self.assertEqual([int(p[0][i, 0]) for i in (5, 15, 25)], [0, 1, 2])
 
+    def test_carbon_drawn_into_a_pattern_takes_the_colour_beside_it(self):
+        a = bands((255, 0, 0), (0, 255, 0), (0, 0, 255)).repeat(10, 0).repeat(10, 1); a[130:170, 20:280, :3] = 30; psd = Psd(Layer("a", a)); psd.size = (300, 300)
+        soft = []; names, p = Y.extract(psd, log=lambda m: None, soft=soft); self.assertEqual(names, ["a"])
+        self.assertTrue((p[0][100:200] == 1).all()); self.assertFalse(soft[0].any())
+
     def test_a_brief_that_describes_a_layout_keeps_its_own(self):
         for b in ("forest green body, a gold stag head on each side, gold mirrors", "navy blue body with orange and white accents", "black body fading into purple, a roaring panther graphic on each side, silver mirrors",
                   "olive camouflage body with orange and black accents", "red body with white slash along the sides, layout 3"): self.assertTrue(asks(b), b)

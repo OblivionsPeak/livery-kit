@@ -27,6 +27,12 @@ def _find(group, name):
     return None
 
 
+def _wire(psd, name="Wire"):
+    """The wireframe layer's own name: "Wire" on most templates, "Wireframe" on the Temerario GT3."""
+    l = _find(psd, name) or next((l for l in psd.descendants() if l.kind == "pixel" and _norm(l.name).startswith("wire")), None)
+    return l and l.name
+
+
 def _layer_png(psd, name):
     l = _find(psd, name)
     if l is None: return None
@@ -50,7 +56,7 @@ def setup_car(root, car_id, psd_path, log=print):
     psd = PSDImage.open(psd_path)
     local = cdir / "local"; local.mkdir(exist_ok=True)
     for n in car.get("decal_layers", []) + [car.get("wire_layer", "Wire")]:
-        im = _layer_png(psd, n)
+        im = _layer_png(psd, _wire(psd, n) or n if n == car.get("wire_layer", "Wire") else n)
         if im is None: raise SystemExit(f"Layer '{n}' not found in {psd_path}. Is this the right template?")
         out = "Wire.png" if n == car.get("wire_layer", "Wire") else n.replace(" ", "_") + ".png"
         im.save(local / out); log(f"  extracted {n}")
@@ -67,18 +73,17 @@ DECAL_CANDIDATES = ("Pitboard", "Color Change", "Color Change Logos", "Car Decal
 def new_car(root, car_id, name, paint_folder, psd_path, decal_layers=DECAL_CANDIDATES, wire_layer="Wire", log=print):
     """Add a car to the library: panel islands from the wireframe, a starter car.json, calibration paint."""
     from psd_tools import PSDImage
-    cdir = Path(root) / "cars" / car_id; cdir.mkdir(parents=True, exist_ok=True)
-    psd = PSDImage.open(psd_path)
-    wire = _layer_png(psd, wire_layer)
-    if wire is None: raise SystemExit(f"No '{wire_layer}' layer in {psd_path}.")
+    psd = PSDImage.open(psd_path); found = _wire(psd, wire_layer)
+    if not found: raise SystemExit(f"No wireframe layer in {psd_path}. Is this the car's paint template from iRacing?")
+    wire_layer = found; wire = _layer_png(psd, wire_layer)
     filled = ndi.binary_fill_holes(np.asarray(wire)[..., 3] > 30)
     lab, n = ndi.label(filled)
-    np.savez_compressed(cdir / "islands.npz", islands=lab.astype(np.int32))
     rule = mirror(lab)
-    if rule is None: log("Left and right sides not matched up on this template: fill in mirrors.body in car.json by hand.")
+    if rule is None: raise SystemExit(f"Forge can't use {name}: the left and right sides of its template are not mirror images of each other (some oval cars). Nothing was added.")
+    cdir = Path(root) / "cars" / car_id; cdir.mkdir(parents=True, exist_ok=True); np.savez_compressed(cdir / "islands.npz", islands=lab.astype(np.int32))
     present = [_find(psd, d).name for d in decal_layers if _find(psd, d) is not None]
     car = {"id": car_id, "name": name, "paint_folder": paint_folder, "size": psd.size[0], "template": Path(psd_path).name,
-           "decal_layers": present, "wire_layer": wire_layer, "zones": {}, "mirrors": {"body": rule} if rule else {}, "notes": [
+           "decal_layers": present, "wire_layer": wire_layer, "zones": {}, "mirrors": {"body": rule}, "notes": [
                "New car: the mirror rule was worked out from the template's panels."]}
     (cdir / "car.json").write_text(json.dumps(car, indent=2), encoding="utf-8")
     setup_car(root, car_id, psd_path, log)
@@ -100,7 +105,8 @@ def mirror(lab):
                 if (h & h[::-1]).sum() < .9 * (h | h[::-1]).sum(): continue
             votes[round((ya.start + ya.stop + yb.start + yb.stop) / 2)] += size[a] * (1 if a == b else 2)
     votes = np.convolve(votes, np.ones(9), "same"); c = int(votes.argmax())
-    if votes[c] < .35 * size[1:].sum(): return None          # the measured cars reach .58 to .83
+    rest = votes.copy(); rest[max(c - 40, 0):c + 40] = 0
+    if votes[c] < max(.2 * size[1:].sum(), 2.5 * rest.max()): return None          # right on 13 cars: .29 (M4 GT3, many loose parts) to .83, at least 3.4 times the next best line
     def flipped(s):
         src = s - 1 - np.arange(N); ok = (src >= 0) & (src < N); t = np.zeros_like(lab); t[ok] = lab[src[ok]]; return t
     def fit(s):

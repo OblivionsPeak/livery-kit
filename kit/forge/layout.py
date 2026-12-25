@@ -24,7 +24,13 @@ def extract(psd, log=print, soft=None):
         a = np.asarray(im.convert("RGBA")); rgb = a[..., :3].astype(int); on = a[..., 3] > 128
         full = np.zeros((psd.size[1], psd.size[0]), np.uint8); y0, x0 = max(l.top, 0), max(l.left, 0); part = np.where(on, rgb.argmax(-1), 0)[y0 - l.top:, x0 - l.left:]
         part = part[:full.shape[0] - y0, :full.shape[1] - x0]; full[y0:y0 + part.shape[0], x0:x0 + part.shape[1]] = part
-        pure = ((rgb.max(-1) > 200) & (np.sort(rgb, -1)[..., 1] < 60))[on].mean() if on.any() else 0
+        key = (rgb.max(-1) > 200) & (np.sort(rgb, -1)[..., 1] < 60); pure = key[on].mean() if on.any() else 0
+        bare = on & (rgb.max(-1) < 70) & (np.ptp(rgb, -1) < 14)
+        if .5 < pure < .9 and key[on & ~bare].mean() >= .9:          # carbon parts drawn into the pattern itself (Acura ARX-06): they take the colour beside them
+            from scipy import ndimage as ndi
+            bare = cv2.dilate(bare.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; at = ndi.distance_transform_edt(~key | bare, return_distances=False, return_indices=True); at = at[:, bare]
+            rgb = rgb.copy(); rgb[bare] = rgb[at[0], at[1]]; a = np.dstack([rgb.astype(np.uint8), a[..., 3]]); pure = 1
+            part = np.where(on, rgb.argmax(-1), 0)[y0 - l.top:, x0 - l.left:][:part.shape[0], :part.shape[1]]; full[y0:y0 + part.shape[0], x0:x0 + part.shape[1]] = part
         share = np.bincount(full.ravel(), minlength=3) / full.size
         if pure < .9 or share.max() > .97: skipped.append(l.name); continue
         names.append(l.name); out.append(full)

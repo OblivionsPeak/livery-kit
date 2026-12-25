@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest import mock
 import cv2
 import numpy as np
+from PIL import Image
 from kit import cars, flux, setup
 from kit.forge import views
 
@@ -10,12 +11,42 @@ from kit.forge import views
 class Mirror(unittest.TestCase):
     def test_measured_cars(self):
         """The line found from the panels alone against the one measured by hand."""
-        for d in sorted((setup.root() / "cars").iterdir()):
+        for d in sorted(f.parent for f in (setup.root() / "cars").glob("*/car.json")):
             rule = json.loads((d / "car.json").read_text(encoding="utf-8"))["mirrors"]["body"]; got = cars.mirror(np.load(d / "islands.npz")["islands"])
             self.assertLessEqual(abs(got["axis_sum"] - rule["axis_sum"]), 1, d.name)
 
     def test_nothing_mirrored(self):
         lab = np.zeros((400, 400), int); lab[10:90, 10:300] = 1; lab[150:350, 200:260] = 2; lab[np.tril_indices(400)] = 0; self.assertIsNone(cars.mirror(lab))
+
+
+class Layer:
+    kind, bbox, visible = "pixel", (0, 0, 400, 400), False
+    def __init__(self, name, img=None): self.name, self.img = name, img
+    def is_group(self): return False
+    def topil(self): return self.img
+
+
+class Template(unittest.TestCase):
+    def psd(self, wire, lab):
+        im = np.zeros((400, 400, 4), np.uint8); im[lab > 0] = 255
+        class P(list): size = (400, 400); descendants = lambda s: list(s)
+        return P([Layer(wire, Image.fromarray(im)), Layer("Car_decal", Image.new("RGBA", (400, 400)))])
+
+    def add(self, root, wire, lab):
+        with mock.patch("psd_tools.PSDImage.open", return_value=self.psd(wire, lab)): cars.new_car(root, "x", "X", "x", "x.psd", log=lambda m: None)
+
+    def test_new_car_whatever_the_wireframe_is_called(self):
+        lab = np.zeros((400, 400), int); lab[150:250, 20:380] = 1; lab[20:100, 40:200] = 1; lab[300:380, 40:200] = 1
+        for wire in ("Wire", "wire", "Wireframe"):
+            with tempfile.TemporaryDirectory() as t:
+                self.add(t, wire, lab); self.assertTrue(cars.is_set_up(t, "x"), wire); self.assertTrue((Path(t) / "cars/x/local/Wire.png").is_file())
+
+    def test_a_template_that_cannot_work_leaves_nothing_behind(self):
+        lab = np.zeros((400, 400), int); lab[10:90, 10:300] = 1; lab[150:350, 200:260] = 1; lab[np.tril_indices(400)] = 0
+        with tempfile.TemporaryDirectory() as t:
+            for wire, says in (("Wire", "mirror images"), ("Lines", "wireframe")):
+                with self.assertRaisesRegex(SystemExit, says): self.add(t, wire, lab)
+                self.assertFalse((Path(t) / "cars/x").exists())
 
 
 class Trim(unittest.TestCase):
