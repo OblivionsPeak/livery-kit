@@ -40,6 +40,29 @@ class Manifest(unittest.TestCase):
             self.assertEqual([e['label'] for e in cal.manifest(folder)], ['Overhead', 'Front', 'Overhead / 20260102-000000-1'])
             self.assertEqual(len(cal.views(folder)), 3)
 
+    def test_retake_replaces_one_angle(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td); base = folder/'local/views'
+            a = [f'capture-20260101-000000-{n}' for n in (1, 2, 3, 4)]; b = 'capture-20260102-000000-1'
+            touch(base, *a); cal.record(folder, a)
+            touch(base, b); cal.record(folder, [b], 3, replace=True)
+            self.assertEqual({e['label']:e['key'] for e in cal.manifest(folder)}, {'Overhead':a[0], 'Front':a[1], 'Front 3/4':b, 'Rear 3/4':a[3]})
+            self.assertTrue((base/'replaced'/(a[2]+'.npz')).exists() and not (base/(a[2]+'.npz')).exists())
+
+
+class Movement(unittest.TestCase):
+    def test_camera_nudge_is_noticed(self):
+        import numpy as np, cv2
+        from tools import studio_capture as c
+        rng = np.random.default_rng(0); grey = np.full((500, 800, 3), 220, np.uint8)
+        grey[:, 620:] = np.repeat(np.repeat(rng.integers(0, 255, (63, 23, 1), np.uint8), 8, 0), 8, 1)[:500, :180]      # the window's own panels stay put
+        grey[120:400, 100:500] = cv2.resize(rng.integers(60, 130, (28, 40, 1), np.uint8), (400, 280), interpolation=cv2.INTER_CUBIC)[..., None]
+        def painted(img, col):
+            out = img.copy(); out[120:400, 100:500] = np.clip(img[120:400, 100:500] * np.array(col), 0, 255); return out
+        still = painted(grey, (1.6, .8, .6)); nudged = still.copy(); nudged[:, :600] = np.roll(still[:, :600], 6, 1)
+        self.assertLess(c.shift(grey, still, still), .5)
+        self.assertGreater(c.shift(grey, nudged, still), 4)
+
 
 class Clearance(unittest.TestCase):
     def test_fallback(self):

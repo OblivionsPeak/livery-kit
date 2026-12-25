@@ -95,6 +95,8 @@ class ForgeUITests(unittest.TestCase):
             w.list.selection_set("aaa")
             with mock.patch.object(ui.messagebox, "askokcancel", return_value=True), mock.patch.object(ui.subprocess, "Popen") as run: w.shoot(); self.wait()
             self.assertEqual(run.call_args.args[0][2:], ["aaa"]); self.assertTrue(run.call_args.args[0][0].endswith("python.exe"))
+            with mock.patch.object(ui.messagebox, "askokcancel", return_value=True), mock.patch.object(ui.subprocess, "Popen") as run: w.shoot(3); self.wait()
+            self.assertEqual(run.call_args.args[0][2:], ["aaa", "--view", "3"])
             with mock.patch.object(ui.filedialog, "askopenfilename", return_value="x.psd"), mock.patch.object(ui.simpledialog, "askstring", side_effect=["New", "..\\x"]), \
                  mock.patch.object(ui.messagebox, "showinfo") as m: w.new()
             self.assertIn("folder's name", m.call_args.args[1]); w.destroy()

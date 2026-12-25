@@ -12,9 +12,11 @@ sys.path.insert(0, str(R))
 u32 = ctypes.windll.user32
 ctypes.windll.shcore.SetProcessDpiAwareness(2)      # physical pixels for window rects and grabs
 STATES = ["grey", "coarse2", "medium", "fine2", "calib"]   # calib: labelled grid, the same-camera answer key
+VIEW_HELP = ["straight down on the car", "the front, a little above the bonnet", "front 3/4", "rear 3/4, the same side of the car as front 3/4", "the car straight from the side, whole car in frame"]
 VK_F9, VK_F8, VK_CONTROL, VK_R = 0x78, 0x77, 0x11, 0x52
 ANGLES = 4   # finishes by itself after this many angles; F8 finishes early
-FIRST = 1    # ORDER position of the first angle; --side captures only the Side view (FIRST = 5)
+FIRST = 1    # ORDER position of the first angle; --view 3 captures only the third (--side = --view 5)
+TRIES = 3    # goes at one angle when the camera moves during it
 
 def grid_sheet():
     """(N,N,3) RGB labelled grid, the same for every car."""
@@ -72,9 +74,26 @@ def wait_reload(hwnd, before, expect_change, timeout=15):
             return True
     return False
 
+class Moved(RuntimeError):
+    """The camera moved between two paints of one angle."""
+
+
+def shift(grey, shot, paint):
+    """How far (px, typically) the car's own details moved between the grey shot and a later one. Judged inside the painted car only: the iRacing
+    window around it never moves. A nudge before the last paint once spoiled 60% of a view without a word (BMW M4 GT4, 2026-12-25)."""
+    m = (np.abs(paint.astype(int) - grey).sum(-1) > 40).astype(np.uint8)
+    n, _, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)))
+    if n < 2: return 0.0
+    x, y, w, h = st[1 + st[1:, 4].argmax(), :4]; s = np.s_[max(y - 10, 0):y + h + 10, max(x - 10, 0):x + w + 10]
+    sift = cv2.SIFT_create(6000); (ka, da), (kb, db) = [sift.detectAndCompute(cv2.cvtColor(i[s], cv2.COLOR_RGB2GRAY), None) for i in (grey, shot)]
+    if da is None or db is None or len(da) < 2 or len(db) < 2: return 0.0
+    d = [np.hypot(*np.subtract(kb[a.trainIdx].pt, ka[a.queryIdx].pt)) for a, b in cv2.BFMatcher().knnMatch(da, db, k=2) if a.distance < .75 * b.distance]
+    return float(np.median(d)) if len(d) >= 20 else 0.0
+
+
 def capture_angle(n, hwnd, paint, spec, mip, cal, out):
     d = out / f"{n}"; d.mkdir(parents=True, exist_ok=True)
-    before = small(grab(hwnd))
+    before = small(grab(hwnd)); shots = []
     for i, s in enumerate(STATES):
         put(cal / f"{s}.tga", paint)
         if s == "grey":
@@ -87,7 +106,8 @@ def capture_angle(n, hwnd, paint, spec, mip, cal, out):
             if not ok:
                 raise RuntimeError(f"No stable reload after {s}. Check the selected car and camera.")
         if u32.GetForegroundWindow()!=hwnd: raise RuntimeError("Paint Shop lost focus.")
-        img = grab(hwnd); before = small(img)
+        img = grab(hwnd); before = small(img); shots.append(img)
+        if i and shift(shots[0], img, shots[1]) > 1.5: raise Moved(f"The camera moved before {s}.")
         Image.fromarray(img).save(d / f"{i}_{s}.png")
         print(f"  {s} captured")
 
@@ -153,7 +173,7 @@ def finish(car, out, n_angles):
     if saved:
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
         from kit import calibration as kc
-        kc.record(R/'cars'/car,saved,FIRST)
+        kc.record(R/'cars'/car,saved,FIRST,replace=ANGLES==1)
     return saved
 
 
@@ -222,7 +242,7 @@ def run(car):
     try:
         if not (u32.RegisterHotKey(None,1,0x4000,VK_F9) and u32.RegisterHotKey(None,2,0x4000,VK_F8)):
             raise RuntimeError("F9 or F8 already in use. Close other capture sessions.")
-        print(f"Calibration Studio   |   {car}\nOpen this car in Paint Shop. {"Capture one angle: the car straight from the side (left or right), whole car in frame." if FIRST==5 else "Capture in this order: 1 overhead, 2 front, 3 front 3/4, 4 rear 3/4. Then run Capture side view.bat for the side-on view."}\nF9 = capture angle. Stay still through five paints. Move after the beep. F8 = finish early.\nStops after {ANGLES} angle{"s" if ANGLES>1 else ""}. Leave Trading Paints closed until restoration.",flush=True)
+        print(f"Calibration Studio   |   {car}\nOpen this car in Paint Shop. {"Capture one angle: "+VIEW_HELP[FIRST-1] if ANGLES==1 else "Capture in this order: 1 overhead, 2 front, 3 front 3/4, 4 rear 3/4. Then run Capture side view.bat for the side-on view."}\nF9 = capture angle. Stay still through five paints. Move after the beep. F8 = finish early.\nStops after {ANGLES} angle{"s" if ANGLES>1 else ""}. Leave Trading Paints closed until restoration.",flush=True)
         msg=wintypes.MSG()
         while n<ANGLES and u32.GetMessageW(ctypes.byref(msg),None,0,0)>0:
             if msg.message!=0x0312:continue
@@ -238,7 +258,15 @@ def run(car):
                 with marker.open('x') as f:json.dump(dict(paint=str(paint),session=out.name),f)
                 armed=True
             print(f'Capturing {n+1} of {ANGLES}',flush=True)
-            capture_angle(n+1,hwnd,*files,cal,out)
+            for go in range(TRIES):
+                try:
+                    capture_angle(n+1,hwnd,*files,cal,out)
+                    break
+                except Moved as exc:
+                    if go==TRIES-1:raise
+                    winsound.Beep(330,400)
+                    print(f'{exc} Hands off the mouse: taking this angle again.',flush=True)
+                    time.sleep(1.5)
             n+=1
             stop=False
             while u32.PeekMessageW(ctypes.byref(msg),None,0x0312,0x0312,1):
@@ -264,8 +292,11 @@ def run(car):
 
 if __name__=='__main__':
     try:
-        if '--side' in sys.argv: ANGLES, FIRST = 1, 5
-        run([a for a in sys.argv[1:] if not a.startswith('--')][0])
+        args = sys.argv[1:]
+        if '--side' in args: args.remove('--side'); args += ['--view', '5']
+        if '--view' in args: i = args.index('--view'); ANGLES, FIRST = 1, int(args[i + 1]); del args[i:i + 2]
+        if FIRST not in range(1, 6): raise ValueError('--view takes 1 to 5.')
+        run(args[0])
     except (Exception,SystemExit) as exc:
         print(f'Capture stopped. {exc}')
         input('Press Enter to close.')

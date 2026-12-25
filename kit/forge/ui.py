@@ -289,7 +289,7 @@ class Cars(tk.Toplevel):
         for c, t, w in (("#0", "Car", 330), ("tpl", "Template", 150), ("cam", "Screenshots", 200)): self.list.heading(c, text=t, anchor="w"); self.list.column(c, width=w)
         self.list.pack(fill="both", expand=True, padx=14)
         row = tk.Frame(self, bg=BG); row.pack(fill="x", padx=14, pady=8)
-        for t, f in (("Set up from template...", self.template), ("Take screenshots...", self.shoot), ("Add side view...", lambda: self.shoot(True)), ("Add a new car...", self.new)): ttk.Button(row, text=t, command=f).pack(side="left", padx=(0, 6))
+        for t, f in (("Set up from template...", self.template), ("Take screenshots...", self.shoot), ("One angle...", self.one), ("Add a new car...", self.new)): ttk.Button(row, text=t, command=f).pack(side="left", padx=(0, 6))
         ttk.Label(self, wraplength=720, justify="left", foreground=DIM, text="A car needs both columns. Template: download it in iRacing's Paint Shop (Download Template), unzip it and pick the .psd. "
                   "Screenshots: open the car in the Paint Shop first. Forge shows five test paints and photographs each, from four angles; your own paint is put back afterwards.").pack(anchor="w", padx=14, pady=(0, 14))
         self.fill()
@@ -337,16 +337,23 @@ class Cars(tk.Toplevel):
         if (ROOT / "cars" / folder / "car.json").is_file(): return messagebox.showinfo("Forge", f"{folder} is already in the list.", parent=self)
         self.app.run_bg(lambda: cars.new_car(ROOT, folder, name, folder, p, log=self.app.say), self.done)
 
-    def shoot(self, side=False):
+    def one(self):
+        """Redo a bad angle, or add the optional side view, without taking the other angles again."""
+        if not self.picked() or self.app.busy: return
+        m = tk.Menu(self, tearoff=0, bg=PANEL, fg=INK)
+        for i, t in enumerate(("Overhead", "Front", "Front 3/4", "Rear 3/4", "Side (optional)"), 1): m.add_command(label=t, command=lambda i=i: self.shoot(i))
+        m.tk_popup(*self.winfo_pointerxy())
+
+    def shoot(self, view=0):
         """The capture runs in a window of its own: it shows its steps there and waits for F9."""
         car = self.picked()
         if not car or self.app.busy: return
         self.save()
         if not self.cid.get().strip().isdigit(): return messagebox.showinfo("Forge", "Type your iRacing customer ID at the top first.", parent=self)
-        if not messagebox.askokcancel("Forge", f"In iRacing, open the Paint Shop on this car:\n{self.list.item(car)['text']}\nQuit Trading Paints. Then press OK.\n\n" + ("Turn the car straight side-on, whole car in the picture, and press F9 once." if side else
+        if not messagebox.askokcancel("Forge", f"In iRacing, open the Paint Shop on this car:\n{self.list.item(car)['text']}\nQuit Trading Paints. Then press OK.\n\n" + (f"Frame this angle: {('overhead', 'front', 'front 3/4', 'rear 3/4', 'straight side-on')[view - 1]}, whole car in the picture. Press F9 once." if view else
                 "Press F9 at each of four angles: 1 overhead, 2 front, 3 front 3/4, 4 rear 3/4.") + "\nKeep still until the beep. Your paint is put back at the end.", parent=self): return
         exe = Path(sys.executable).with_name("python.exe")
-        self.app.run_bg(lambda: subprocess.Popen([str(exe), str(ROOT / "tools/studio_capture.py"), car] + ["--side"] * side, cwd=ROOT, creationflags=subprocess.CREATE_NEW_CONSOLE).wait(), self.done)
+        self.app.run_bg(lambda: subprocess.Popen([str(exe), str(ROOT / "tools/studio_capture.py"), car] + (["--view", str(view)] if view else []), cwd=ROOT, creationflags=subprocess.CREATE_NEW_CONSOLE).wait(), self.done)
 
 
 if __name__ == "__main__":

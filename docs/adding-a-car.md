@@ -34,7 +34,7 @@ Forge finds the panels and works out which left panel matches which right one. I
    | 3 | Front 3/4 | |
    | 4 | Rear 3/4 | the **same side** of the car as angle 3 |
 
-5. At each angle press **F9** and take your hands off the mouse. The car changes paint five times. **Wait for the beep** before you move.
+5. At each angle press **F9** and take your hands off the mouse. The car changes paint five times. **Wait for the beep** before you move. If the view does move, you hear a low beep and Forge takes that angle again.
 6. After the fourth angle your own paint goes back and the black window starts measuring. Leave it open until it finishes.
 
 **F8** finishes early. If the window closed half-way, press **Take screenshots...** again: it offers to put your paint back.
@@ -42,11 +42,11 @@ Forge finds the panels and works out which left panel matches which right one. I
 ## 3. Check it
 
 The black window ends with `Saved 4 of 4 views`, and each angle shows its grid match. The included cars score well above the 45% that is the least Forge accepts.
-If an angle is missing, take all four again: move closer, and check that nothing covered the window.
+If an angle is missing or scores well below the others, press **One angle...** and take just that one again: move closer, and check that nothing covered the window.
 
 Then make a simple test livery, such as `white body with red accents`, and look at it in the sim before you trust the car.
 
-**Add side view...** adds a fifth angle, straight side-on. It is optional, and helps on cars with large flat flanks.
+**One angle... > Side** adds a fifth angle, straight side-on. It is optional, and helps on cars with large flat flanks.
 
 ## Share your screenshots
 

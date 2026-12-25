@@ -47,9 +47,20 @@ def views(folder):
     return result
 
 
-def record(folder, keys, first=1):
-    """Append new F9 keys (capture-<stamp>-<n>) to views.json, labelled by ORDER from position `first`."""
+def record(folder, keys, first=1, replace=False):
+    """Append new F9 keys (capture-<stamp>-<n>) to views.json, labelled by ORDER from position `first`.
+    replace: a retaken angle takes the old one's place; the old files move to views/replaced."""
     entries = manifest(folder)
+    if replace:
+        gone = {ORDER[int(k.rsplit('-',1)[1])-2+first] for k in keys}
+        for e in [e for e in entries if e['label'] in gone]:
+            entries.remove(e)
+            for ext in ('.npz','.png'):
+                old = folder/'local/views'/(e['key']+ext)
+                if old.exists():
+                    (old.parent/'replaced').mkdir(exist_ok=True)
+                    old.replace(old.parent/'replaced'/old.name)
+        dump(folder/'local/views/views.json',entries)
     used = set(views(folder)) | {e['label'] for e in entries}
     for k in keys:
         n = int(k.rsplit('-',1)[1])

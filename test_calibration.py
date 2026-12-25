@@ -45,6 +45,13 @@ class Mapping(unittest.TestCase):
 
 
 class Session(unittest.TestCase):
+    def test_moved_angle_is_retaken(self):
+        from tools import studio_capture as c
+        n=len(c.STATES)-1                                    # shots compared with the grey one, per angle
+        with patch.object(c,'shift',side_effect=[0]*(n-1)+[80]+[0]*n*4) as s,patch.object(c.time,'sleep'):
+            self.exercise(cal.P217,[1]*4)
+        self.assertEqual(s.call_count,n*5)
+
     def exercise(self,car,keys,fail=False):
         from tools import studio_capture as c
         with tempfile.TemporaryDirectory() as td:
