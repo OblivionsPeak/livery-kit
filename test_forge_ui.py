@@ -1,3 +1,4 @@
+import gc
 import tempfile
 import time
 import unittest
@@ -18,7 +19,11 @@ class ForgeUITests(unittest.TestCase):
             p = mock.patch.object(pipeline, name, side_effect=AssertionError(f"real {name} called")); p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(deploy, "deploy_files", side_effect=AssertionError("real deploy called")); p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(ui.cars, "is_set_up", return_value=True); p.start(); self.addCleanup(p.stop)
-        self.app = ui.Forge(); self.app.withdraw(); self.addCleanup(self.app.destroy)
+        self.app = ui.Forge(); self.app.withdraw(); self.addCleanup(self.close)
+
+    def close(self):
+        """The old window is cleared away here, on the main thread: Tcl aborts Python when a later worker thread happens to do it."""
+        self.app.destroy(); del self.app; gc.collect()
 
     def wait(self):
         t = time.time()

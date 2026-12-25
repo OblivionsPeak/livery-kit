@@ -232,7 +232,7 @@ def xyz(car, islands, log=print):
         yy, xx = np.mgrid[sl].astype(np.float32)
         big = cv2.remap(c, (xx - Q / 2) / Q - a[1].start, (yy - Q / 2) / Q - a[0].start, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         out[sl] = np.where((islands[sl] == i)[..., None], big, out[sl])
-    return small(car, islands, level(out))
+    return small(car, islands, other_side(islands, level(out)))
 
 
 def level(X):
@@ -253,6 +253,28 @@ def level(X):
     c, s_ = np.cos(best[2]), np.sin(best[2]); x, z = p[:, 0] * c + p[:, 2] * s_, p[:, 2] * c - p[:, 0] * s_; lo, hi = np.percentile(x, (.5, 99.5)); L = hi - lo
     floor = np.percentile(z, .5) if best[3] is None else best[3][1] * c - best[3][0] * s_
     out = X.copy(); out[ok] = np.c_[(x - (lo + hi) / 2) / L, p[:, 1] / L, (z - floor) / L]; return out
+
+
+def other_side(islands, X, least=6000):
+    """Big panels only the far side's camera would have seen (a left fin when both 3/4 shots show the right side) sit opposite their mirror image on
+    the sheet. Only for an unmistakable match: small shapes find false twins, and left at NaN a panel just stays plain (Valkyrie, 2026-12-25)."""
+    n = np.bincount(islands.ravel()); got = np.bincount(islands[np.isfinite(X[..., 0])], minlength=len(n)); n[0] = 0; box = ndi.find_objects(islands); cut = lambda i: islands[box[i - 1]] == i
+    turns = {**T.REFLECT, "id": lambda m: m, "r180": lambda m: m[::-1, ::-1], "t_ud": lambda m: np.flipud(m.T), "t_lr": lambda m: np.fliplr(m.T)}
+    for i in np.nonzero((n >= least) & (got < .1 * n))[0]:
+        m, fits = cut(i), []
+        for j in np.nonzero((n > .93 * n[i]) & (n < 1.07 * n[i]))[0]:
+            if j == i: continue
+            for k, f in turns.items():
+                g = f(cut(j))
+                if max(abs(g.shape[0] - m.shape[0]), abs(g.shape[1] - m.shape[1])) > 6: continue
+                g = cv2.resize(g.astype(np.uint8), m.shape[::-1], interpolation=cv2.INTER_NEAREST) > 0; fits.append(((g & m).sum() / (g | m).sum(), j, k))
+        fits = sorted(fits, reverse=True)[:2]
+        if not fits: continue
+        a, j, k = fits[0]; clear = a - (fits[1][0] if len(fits) > 1 else 0)
+        if k not in T.REFLECT or got[j] < .9 * n[j] or not (a > .94 and clear > .05 or a > .985 and clear > .02): continue
+        g = np.where(cut(j)[..., None], X[box[j - 1]], np.nan); no = np.isnan(g[..., 0]); at = ndi.distance_transform_edt(no, return_distances=False, return_indices=True); g = g[at[0], at[1]] * FLIP
+        g = np.stack([cv2.resize(np.ascontiguousarray(T.REFLECT[k](g[..., c])).astype(np.float32), m.shape[::-1], interpolation=cv2.INTER_LINEAR) for c in range(3)], -1); X[box[i - 1]][m] = g[m]
+    return X
 
 
 def small(car, islands, X, most=6000):

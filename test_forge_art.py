@@ -345,6 +345,17 @@ class Bridge(unittest.TestCase):
         out = flat + space.bridge(bent - flat, m, sure); self.assertTrue(np.allclose(out[:, :65], P[:, :65], atol=1e-6)); self.assertTrue(np.allclose(out[:, 65:, 0], 9))          # past the last reading nothing changes
 
 
+class OtherSide(unittest.TestCase):
+    def test_an_unseen_panel_sits_opposite_its_mirror_image(self):
+        from kit.forge.space import other_side
+        fin = np.tril(np.ones((120, 200), bool), 40); isl = np.zeros((500, 500), int); isl[10:130, 10:210][fin] = 1; isl[300:420, 250:450][np.flipud(fin)] = 2
+        yy, xx = np.mgrid[:500, :500]; X = np.full((500, 500, 3), np.nan, np.float32); m = isl == 1; X[m] = np.stack([xx / 500, np.full(xx.shape, .2), yy / 500], -1)[m]; was = X.copy()
+        got = other_side(isl, X.copy()); np.testing.assert_array_equal(got[m], was[m]); self.assertTrue(np.isfinite(got[isl == 2]).all())
+        np.testing.assert_allclose(got[419 - 60, 250 + 50], [60 / 500, -.2, 70 / 500], atol=.005)          # mirrored on the sheet and to the car's other side
+        isl[isl == 2] = 0; isl[300:420, 250:450] = 3; isl[10:130, 250:450] = 4; X = was.copy(); X[isl == 4] = 0          # a rectangle fits every way round: no guess
+        self.assertTrue(np.isnan(other_side(isl, X)[isl == 3]).all())
+
+
 class Stance(unittest.TestCase):
     def test_a_nose_down_car_is_stood_level_and_one_length_long(self):
         from kit.forge import space
