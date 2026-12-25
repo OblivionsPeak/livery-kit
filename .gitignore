@@ -4,6 +4,7 @@ backups/
 liveries/
 .tp-pending/
 .venv/
+.update/
 ComfyUI_windows_portable/
 *.7z
 *.part

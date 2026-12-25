@@ -101,6 +101,17 @@ class ForgeUITests(unittest.TestCase):
                  mock.patch.object(ui.messagebox, "showinfo") as m: w.new()
             self.assertIn("folder's name", m.call_args.args[1]); w.destroy()
 
+    def test_update_is_offered_then_installed_on_a_click(self):
+        new = dict(version="9.0.0", files={})
+        with mock.patch.object(ui.update, "newer", side_effect=OSError("offline")): self.app.look_for_update(); time.sleep(.2); self.wait()
+        self.assertEqual(self.app.b_update.winfo_manager(), "")
+        with mock.patch.object(ui.update, "newer", return_value=new): self.app.look_for_update(); time.sleep(.2); self.wait()
+        self.assertEqual((self.app.b_update.winfo_manager(), self.app.b_update["text"]), ("pack", "Update Forge to 9.0.0"))
+        with mock.patch.object(ui.messagebox, "askokcancel", return_value=False), mock.patch.object(ui.update, "install", side_effect=AssertionError): self.app.b_update.invoke(); self.wait()
+        with mock.patch.object(ui.messagebox, "askokcancel", return_value=True), mock.patch.object(ui.update, "install", return_value=[]) as i, \
+             mock.patch.object(ui.subprocess, "Popen") as run, mock.patch.object(self.app, "destroy"): self.app.b_update.invoke(); self.wait()
+        self.assertIs(i.call_args.args[1], new); self.assertEqual(run.call_args.args[0][1:], ["-m", "kit.forge.ui"])
+
     def test_broken_seed_shows_message(self):
         self.app.grids, self.app.livery = [self.tmp / "grid_1.png"], "forge-x"; self.app.select(0)
         with mock.patch.object(pipeline, "build", side_effect=RuntimeError("klein moved every view; try another seed")), \

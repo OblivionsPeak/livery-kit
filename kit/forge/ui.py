@@ -14,7 +14,7 @@ from tkinter import colorchooser, filedialog, simpledialog, messagebox, ttk
 from PIL import Image, ImageTk
 
 import kit
-from kit import cars, deploy
+from kit import cars, deploy, update
 from kit.forge import pipeline, touchup, views
 
 ROOT = kit.root()
@@ -50,7 +50,8 @@ class Forge(tk.Tk):
         self.auto_name = ""; self.ref = None; self.photos = []
 
         side = tk.Frame(self, bg=BG); side.pack(side="left", fill="y", padx=12, pady=12)
-        ttk.Button(side, text="Cars...", command=lambda: Cars(self)).pack(anchor="w", fill="x", pady=(0, 8))
+        self.b_cars = ttk.Button(side, text="Cars...", command=lambda: Cars(self)); self.b_cars.pack(anchor="w", fill="x", pady=(0, 8))
+        self.b_update = ttk.Button(side, style="Go.TButton")          # shown when GitHub has a newer version
         ttk.Label(side, text="Car").pack(anchor="w")
         self.cars = forge_cars()
         self.car = ttk.Combobox(side, values=self.cars, state="readonly", width=34)
@@ -107,6 +108,25 @@ class Forge(tk.Tk):
     def destroy(self):
         self.after_cancel(self.tick); super().destroy()
 
+    def look_for_update(self):
+        """Asks GitHub in the background; no internet or no answer is no news."""
+        def work():
+            try: new = update.newer(ROOT)
+            except Exception: return
+            if new: self.q.put(("call", lambda: self.offer(new)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def offer(self, new):
+        self.b_update.configure(text=f"Update Forge to {new['version']}", command=lambda: self.update_now(new)); self.b_update.pack(anchor="w", fill="x", pady=(0, 8), before=self.b_cars)
+
+    def update_now(self, new):
+        if self.busy or not messagebox.askokcancel("Forge", f"Install version {new['version']} and restart Forge?\nYour liveries, settings, templates and own screenshots stay as they are. Changes you made to Forge's own program files are replaced."): return
+        self.run_bg(lambda: update.install(ROOT, new, self.say), self.restart)
+
+    def restart(self, mine):
+        if mine: messagebox.showinfo("Forge", "Updated. These cars have your own screenshots or changes, so they were left as they are:\n" + ", ".join(mine))
+        subprocess.Popen([sys.executable, "-m", "kit.forge.ui"], cwd=ROOT); self.destroy()
+
     def run_bg(self, fn, done):
         self.set_busy(True)
         def work():
@@ -121,6 +141,7 @@ class Forge(tk.Tk):
     def set_busy(self, on):
         self.busy = on
         self.b_auto.configure(state="disabled" if on else "normal"); self.b_gen.configure(state="disabled" if on else "normal")
+        self.b_update.configure(state="disabled" if on else "normal")
         self.b_build.configure(state="disabled" if on or self.pick is None else "normal")
         for b in (self.b_deploy, self.b_tp): b.configure(state="disabled" if on or not self.livery_dir else "normal")
 
@@ -357,4 +378,4 @@ class Cars(tk.Toplevel):
 
 
 if __name__ == "__main__":
-    Forge().mainloop()
+    app = Forge(); app.look_for_update(); app.mainloop()

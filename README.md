@@ -72,7 +72,7 @@ In Forge, press **Cars...** and type your iRacing customer ID (the number in `ca
 | Dallara P217 LMP2 | included |
 | Chevrolet Corvette Z06 GT3.R | included |
 | BMW M4 GT4 EVO | included |
-| Aston Martin Valkyrie GTP | **needed** |
+| Aston Martin Valkyrie GTP | included |
 | Caterham Seven 420R | **needed** |
 | any other car | **needed**: use **Add a new car...** first |
 
@@ -104,6 +104,14 @@ Things a brief understands:
 - Artwork that crosses a panel gap can show a thin line there.
 - The race number is drawn by iRacing. Forge keeps artwork away from it and checks that it can be read, but look at it in the sim.
 - No sponsor logos. Add those in your paint program: the finished sheet is `liveries/<name>/out/car.tga`.
+
+## Updates
+
+When Forge opens it asks GitHub whether there is a newer version. If there is, an **Update Forge** button appears at the top left: press it, and
+Forge downloads what changed, checks it, installs it and restarts. Nothing is installed until you press it, and nothing about you is sent.
+
+Your liveries, settings, templates and own screenshots are kept. A car whose screenshots you took or changed yourself is left as it is.
+The files that were replaced are in `.update/old` until the next update. If you use `git clone`, update with `git pull` instead.
 
 ## When something goes wrong
 
