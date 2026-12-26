@@ -72,6 +72,7 @@ In Forge, press **Cars...** and type your iRacing customer ID (the number in `ca
 | Dallara P217 LMP2 | included |
 | Chevrolet Corvette Z06 GT3.R | included |
 | BMW M4 GT4 EVO | included |
+| Lamborghini Temerario GT3 | included |
 | Aston Martin Valkyrie GTP | included |
 | Caterham Seven 420R | **needed** |
 | any other car | **needed**: use **Add a new car...** first |

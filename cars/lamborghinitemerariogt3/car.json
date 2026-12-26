@@ -1,0 +1,132 @@
+{
+  "id": "lamborghinitemerariogt3",
+  "name": "Lamborghini Temerario GT3",
+  "paint_folder": "lamborghinitemerariogt3",
+  "size": 2048,
+  "template": "Lamborghini Temerario GT3.psd",
+  "decal_layers": [
+    "Pitboard",
+    "Car_decal"
+  ],
+  "wire_layer": "Wireframe",
+  "zones": {},
+  "mirrors": {
+    "body": {
+      "axis_sum": 2673,
+      "onto": "upper",
+      "pairs": [
+        [
+          48,
+          142
+        ],
+        [
+          49,
+          139
+        ],
+        [
+          50,
+          50
+        ],
+        [
+          51,
+          140
+        ],
+        [
+          56,
+          106
+        ],
+        [
+          57,
+          134
+        ],
+        [
+          60,
+          109
+        ],
+        [
+          61,
+          93
+        ],
+        [
+          63,
+          124
+        ],
+        [
+          64,
+          119
+        ],
+        [
+          65,
+          103
+        ],
+        [
+          66,
+          110
+        ],
+        [
+          67,
+          114
+        ],
+        [
+          68,
+          115
+        ],
+        [
+          69,
+          105
+        ],
+        [
+          70,
+          104
+        ],
+        [
+          72,
+          100
+        ],
+        [
+          73,
+          99
+        ],
+        [
+          74,
+          97
+        ],
+        [
+          75,
+          96
+        ],
+        [
+          77,
+          77
+        ],
+        [
+          78,
+          78
+        ],
+        [
+          80,
+          92
+        ],
+        [
+          81,
+          89
+        ],
+        [
+          82,
+          87
+        ],
+        [
+          83,
+          83
+        ],
+        [
+          84,
+          84
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "New car: the mirror rule was worked out from the template's panels."
+  ]
+}

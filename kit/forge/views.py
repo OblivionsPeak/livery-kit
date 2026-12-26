@@ -58,10 +58,22 @@ def load(car, v, pad=40):
     return dict(key=v, uv=uv, mask=mask[s], shade=shade / max(lit, 1e-3), grey=grey, verified=ver & mask[s])
 
 
+def stray(mask):
+    """Marked pixels well away from the car: a Windows notification that came up between two test paints counted as paint, and the saved picture
+    then held the whole iRacing window (Temerario, 2026-12-25). A wing or mirror that hangs free stays: it is close by."""
+    n, c, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(mask.astype(np.uint8), np.ones((25, 25), np.uint8)))
+    if n < 3: return np.zeros(mask.shape, bool)
+    x, y, w, h = st[1 + np.bincount(c[mask], minlength=n)[1:].argmax(), :4]; gap = np.maximum.reduce([x - st[:, 0] - st[:, 2], st[:, 0] - x - w, y - st[:, 1] - st[:, 3], st[:, 1] - y - h])
+    far = gap > max(.1 * max(w, h), 100); far[0] = False; return far[c]
+
+
 def trim(npz, png, pad=40):
     """Cut a saved view down to what load() uses, the car itself: a capture is a picture of the whole iRacing window."""
     npz, png = Path(npz), Path(png)
     with np.load(npz) as f: d = dict(f)
+    off = stray(d["mask"] > 128)
+    for k in ("mask", "verified"):
+        if k in d and off.any(): d[k] = np.where(off, 0, d[k]).astype(d[k].dtype)
     ys, xs = np.nonzero(d["mask"] > 128); h, w = d["mask"].shape
     s = (slice(max(ys.min() - pad, 0), min(ys.max() + pad, h)), slice(max(xs.min() - pad, 0), min(xs.max() + pad, w)))
     np.savez_compressed(npz, **{k: v[s] if v.shape[:2] == (h, w) else v for k, v in d.items()}); cv2.imwrite(str(png), cv2.imread(str(png))[s])

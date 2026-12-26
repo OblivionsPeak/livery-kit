@@ -60,6 +60,14 @@ class Trim(unittest.TestCase):
             with np.load(v / "a.npz") as z: self.assertEqual((z["mask"].shape, float(z["score"])), ((219, 209), .9))
 
 
+    def test_a_notification_is_not_part_of_the_car(self):
+        m = np.zeros((600, 900), bool); m[100:300, 100:500] = 1; m[60:80, 200:400] = 1; m[550:570, 800:860] = 1; off = views.stray(m)
+        self.assertTrue(off[560, 830]); self.assertFalse(off[100:300, 100:500].any() or off[60:80, 200:400].any())
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "a.npz"; k = m.astype(np.uint8) * 255; np.savez(f, mask=k, verified=k, uv=np.zeros(m.shape + (2,), np.float32)); cv2.imwrite(str(f.with_suffix(".png")), np.zeros(m.shape + (3,), np.uint8)); views.trim(f, f.with_suffix(".png"))
+            self.assertEqual(cv2.imread(str(f.with_suffix(".png"))).shape, (319, 479, 3))
+
+
 class Setup(unittest.TestCase):
     def comfy(self, base, py, main):
         for p in (base / py, base / main): p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b"")
