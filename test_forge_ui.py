@@ -19,6 +19,8 @@ class ForgeUITests(unittest.TestCase):
             p = mock.patch.object(pipeline, name, side_effect=AssertionError(f"real {name} called")); p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(deploy, "deploy_files", side_effect=AssertionError("real deploy called")); p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(ui.cars, "is_set_up", return_value=True); p.start(); self.addCleanup(p.stop)
+        for name in ("showinfo", "showerror", "askyesno", "askokcancel"):          # a popup nobody expected fails the test, not the user's screen
+            p = mock.patch.object(ui.messagebox, name, side_effect=AssertionError(f"unexpected {name}")); p.start(); self.addCleanup(p.stop)
         self.app = ui.Forge(); self.app.withdraw(); self.addCleanup(self.close)
 
     def close(self):
@@ -33,7 +35,7 @@ class ForgeUITests(unittest.TestCase):
             time.sleep(.02)
         self.fail("worker never finished")
 
-    def fake_concept(self, car, livery, brief, ref=None, seeds=(1,), log=print):
+    def fake_concept(self, car, livery, brief, ref=None, seeds=(1,), log=print, logos=None):
         log("seed 1: 0s")
         out = []
         for s in seeds:

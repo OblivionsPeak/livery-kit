@@ -74,7 +74,7 @@ In Forge, press **Cars...** and type your iRacing customer ID (the number in `ca
 | BMW M4 GT4 EVO | included |
 | Lamborghini Temerario GT3 | included |
 | Aston Martin Valkyrie GTP | included |
-| Caterham Seven 420R | **needed** |
+| Caterham Seven 420R | included |
 | any other car | **needed**: use **Add a new car...** first |
 
 Taking them is about five minutes and four presses of F9. [Adding a car](docs/adding-a-car.md) walks through it, and shows how to share the result so the next person can skip it.
@@ -104,7 +104,7 @@ Things a brief understands:
 - It cannot tell whether an animal looks right. It redraws artwork that is too dark or too small, but a hornet may still look like a beetle. Click the car, then **Side artwork > Draw again**.
 - Artwork that crosses a panel gap can show a thin line there.
 - The race number is drawn by iRacing. Forge keeps artwork away from it and checks that it can be read, but look at it in the sim.
-- No sponsor logos. Add those in your paint program: the finished sheet is `liveries/<name>/out/car.tga`.
+- No sponsor logos. Add those in your paint program: the finished sheet is `liveries/<car>/<name>/out/car.tga`.
 
 ## Updates
 

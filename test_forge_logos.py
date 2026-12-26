@@ -53,5 +53,35 @@ class LogoContrast(unittest.TestCase):
             self.assertEqual(tuple(np.asarray(Image.open(dst / "art/logos/w_dark.png"))[5, 20, :3]), (10, 10, 10))
 
 
+class Reads(unittest.TestCase):
+    """What was seen on the Temerarios, 2026-12-25."""
+    S = {"x": 200, "y": 100, "height": 40, "rot": 0}
+
+    def setUp(self):
+        a = np.zeros((40, 200, 4), np.uint8); self.img = a          # white letters, with tan ones beside them
+        for x in range(4, 196, 12): a[6:34, x:x + 7] = (160, 132, 95, 255) if x < 70 else (250, 250, 250, 255)
+
+    def paint(self, c): return np.full((200, 400, 3), c, np.uint8)
+
+    def test_a_lost_colour_is_seen_beside_letters_that_read(self):
+        self.assertGreater(G.reads(self.paint((7, 18, 64)), self.img, self.S)[0], .95); self.assertLess(G.reads(self.paint((255, 123, 11)), self.img, self.S)[0], G.KEPT); self.assertLess(G.reads(self.paint((245, 245, 245)), self.img, self.S)[0], .5)
+
+    def test_a_logo_on_its_own_ground_reads_anywhere(self):
+        a = np.full((40, 200, 4), (245, 245, 245, 255), np.uint8)
+        for x in range(4, 196, 12): a[4:36, x:x + 6, :3] = 10
+        self.assertGreater(G.reads(self.paint((245, 245, 245)), a, self.S)[0], .95)
+
+    def test_camo_is_clutter(self):
+        p = self.paint((0, 1, 64)); p[:, ::40] = 0
+        for x in range(0, 400, 40): p[:, x:x + 20] = (200, 20, 25)
+        self.assertGreater(G.reads(p, self.img, self.S)[1], G.CLUTTER); self.assertLess(G.reads(self.paint((0, 1, 64)), self.img, self.S)[1], .05)
+
+    def test_the_whole_panel_changes_and_nothing_else(self):
+        isl = np.ones((400, 800), int); isl[60:140, 60:340] = 2; lb = np.zeros((400, 800), int); lb[60:140, 60:340] = 1; pal = np.array([[7, 18, 64], [245, 245, 245]], np.uint8)
+        out, names = G.repaint(lb, pal, isl, pal[lb], [("w", self.img, self.S)]); self.assertEqual(names, ["w"]); self.assertTrue((out == 0).all())
+        self.assertIsNone(G.repaint(out, pal, isl, pal[out], [("w", self.img, self.S)])[0])
+        isl[:] = 1; lb[:] = 1; self.assertIsNone(G.repaint(lb, pal, isl, pal[lb], [("w", self.img, self.S)])[0])          # not half the car for one logo
+
+
 if __name__ == "__main__":
     unittest.main()

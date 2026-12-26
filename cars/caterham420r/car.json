@@ -1,6 +1,7 @@
 {
   "id": "caterham420r",
   "name": "Caterham Seven 420R",
+  "number_dark": true,
   "paint_folder": "caterham caterham420r",
   "size": 2048,
   "template": "Caterham 420R.psd",

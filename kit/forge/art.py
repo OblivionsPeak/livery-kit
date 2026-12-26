@@ -16,7 +16,7 @@ NAMES = {"black": (15, 15, 15), "white": (245, 245, 245), "grey": (128, 128, 128
          "cream": (242, 232, 205), "ivory": (243, 238, 220), "champagne": (225, 205, 165), "amber": (245, 165, 20), "mustard": (205, 160, 30), "coral": (245, 115, 90), "peach": (250, 185, 145), "salmon": (240, 135, 115),
          "violet": (125, 60, 190), "lavender": (180, 160, 220), "lilac": (195, 160, 210), "indigo": (55, 35, 130), "plum": (95, 30, 85), "cobalt": (10, 70, 170), "gunmetal": (72, 77, 84), "graphite": (62, 64, 68),
          "anthracite": (45, 48, 52), "slate": (90, 102, 115), "titanium": (140, 138, 135), "platinum": (215, 215, 212),
-         "forest green": (24, 72, 40), "racing green": (0, 66, 40), "hunter green": (35, 80, 50), "army green": (78, 86, 48), "olive green": (92, 96, 45), "emerald green": (0, 130, 80), "mint green": (150, 225, 185),
+         "forest green": (24, 72, 40), "racing green": (0, 66, 40), "british racing green": (0, 66, 40), "hunter green": (35, 80, 50), "army green": (78, 86, 48), "olive green": (92, 96, 45), "emerald green": (0, 130, 80), "mint green": (150, 225, 185),
          "lime green": (140, 220, 30), "navy blue": (10, 25, 90), "midnight blue": (15, 22, 60), "electric blue": (0, 110, 255), "baby blue": (150, 200, 235), "ice blue": (185, 222, 240), "cobalt blue": (10, 70, 170),
          "blood red": (125, 8, 12), "cherry red": (175, 10, 35), "ruby red": (155, 12, 50), "rose gold": (205, 140, 125)}
 TEXTURES = {"carbon": r"carbon(?:[ -]?fib(?:re|er))?(?: weave)?", "shards": r"shards?|facets?|faceted|low[ -]poly|polygons?|polygonal",

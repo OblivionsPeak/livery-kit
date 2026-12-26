@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from scipy import ndimage as nd
 from scipy.spatial import Delaunay, QhullError
+import kit
 from .engine import build
 from . import first_pass as fp, calibration as cal
 
@@ -153,7 +154,7 @@ def create(root,car,name,source,key,pairs,base=None,zone=None,mirror=False,promp
         if not 1<=int(feather)<=32: raise ValueError('Feather must be 1 to 32 pixels.')
         alpha=np.clip(nd.distance_transform_edt(mask)/int(feather),0,1)*opacity/100
         if base:
-            b=root/'liveries'/base
+            b=kit.livery(root,base)
             if json.loads((b/'recipe.json').read_text(encoding='utf8'))['car']!=car: raise ValueError('Choose the same car.')
             under=open_rgb(b/'out/car.tga')
             spec=np.array(open_rgb(b/'out/car_spec.tga'))
@@ -217,11 +218,12 @@ def create(root,car,name,source,key,pairs,base=None,zone=None,mirror=False,promp
         for k in dict.fromkeys([key]+[v for v in review if v in cal.LABELS]):
             if (folder/f'local/views/{k}.npz').exists():
                 preview(camera(root,car,k),texture).save(out/(k+'.png'))
-        dest=library/tag
+        dest=kit.livery(root,tag,car)
         i=1
         while dest.exists():
             i+=1
-            dest=library/(tag+f'-{i}')
+            dest=kit.livery(root,tag+f'-{i}',car)
+        dest.parent.mkdir(exist_ok=True)
         d.rename(dest)
     return dest
 

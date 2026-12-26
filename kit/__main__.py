@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import cars, deploy, engine
 
-from . import root as _root
+from . import liveries, livery, root as _root
 ROOT = _root()
 
 
@@ -16,17 +16,16 @@ def main(argv):
     cmd, a = argv[0], argv[1:]
     try:
         if cmd == "list":
-            for d in sorted((ROOT / "liveries").iterdir()) if (ROOT / "liveries").exists() else []:
-                if (d / "recipe.json").exists(): print(d.name, "->", json.loads((d / "recipe.json").read_text(encoding="utf-8"))["car"])
+            for d in liveries(ROOT): print(d.name, "->", json.loads((d / "recipe.json").read_text(encoding="utf-8"))["car"])
         elif cmd == "build":
-            engine.build(ROOT, ROOT / "liveries" / a[0])
+            engine.build(ROOT, livery(ROOT, a[0]))
         elif cmd == "deploy":
-            d = ROOT / "liveries" / a[0]
+            d = livery(ROOT, a[0])
             car = engine.load_car(ROOT, json.loads((d / "recipe.json").read_text(encoding="utf-8"))["car"])
             deploy.deploy_files(ROOT, car["paint_folder"], d / "out" / "car.tga", d / "out" / "car_spec.tga")
         elif cmd == "psd":
             from . import psd
-            psd.save(ROOT, ROOT / "liveries" / a[0])
+            psd.save(ROOT, livery(ROOT, a[0]))
         elif cmd == "calibrate":
             p = cars.calibration(ROOT, a[0]); print("calibration paint:", p)
             if len(a) > 1 and a[1] == "deploy":

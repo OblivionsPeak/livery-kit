@@ -24,6 +24,8 @@ import threading
 import uuid
 from functools import wraps
 
+from . import livery
+
 _export_lock = threading.RLock()
 
 
@@ -104,16 +106,23 @@ def _request(root, live, cid):
     return Path(root) / '.tp-pending' / (slot + '.json')
 
 
+def _project_id(root, project):
+    """A livery as its place inside liveries/ ("Porsche 963 GTP/blue-sun"), or None for a folder that is not one."""
+    try: rel = Path(project).resolve().relative_to((Path(root) / 'liveries').resolve())
+    except ValueError: return None
+    return rel.as_posix() if 1 <= len(rel.parts) <= 2 else None
+
+
 def _queue_export(root, live, cid, paint, spec, started, log):
     job = _request(root, live, cid)
     job.unlink(missing_ok=True)
     if not spec:
         return
     project = Path(paint).resolve().parent.parent
-    if project.parent != (Path(root) / 'liveries').resolve():
+    if not _project_id(root, project):
         return
     job.parent.mkdir(exist_ok=True)
-    data = dict(project=project.name, car=live.name, cid=cid, started=started,
+    data = dict(project=_project_id(root, project), car=live.name, cid=cid, started=started,
                 token=uuid.uuid4().hex, live=str(live.resolve()))
     tmp = job.with_suffix('.' + data['token'] + '.tmp')
     tmp.write_text(json.dumps(data), encoding='utf8')
@@ -200,7 +209,7 @@ def trading_paints_files(root, paint_folder, livery_dir, expected=None, stable=N
             raise NotReady('Files changed during export. Waiting for a stable pair.')
 
     _publish(dest, (paint, mip), validate)
-    if job.get('project') == project.name and request.read_bytes() == raw:
+    if Path(job.get('project', '')).name == project.name and request.read_bytes() == raw:
         request.unlink()
     return dest
 
@@ -226,11 +235,11 @@ class ExportWatcher:
             try:
                 job = json.loads(path.read_text(encoding='utf8'))
                 live = Path(cfg['paint_root']) / job['car']
-                project = self.root / 'liveries' / job['project']
+                project = livery(self.root, job['project'])
                 if (not cid.isdigit() or job['cid'] != cid or path != _request(self.root, live, cid)
                         or live.resolve().parent != Path(cfg['paint_root']).resolve()
                         or str(live.resolve()) != job['live']
-                        or project.resolve().parent != (self.root / 'liveries').resolve()):
+                        or not _project_id(self.root, project)):
                     continue
                 mip = live / f'car_spec_{cid}.mip'
                 if not mip.exists() or not mip.stat().st_size or mip.stat().st_mtime_ns < job['started']:

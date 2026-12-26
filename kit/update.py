@@ -3,7 +3,7 @@ files.json (written by tools/export_public.py) lists every published file with i
 import hashlib, json, shutil, subprocess, sys, urllib.parse, urllib.request
 from pathlib import Path
 
-VERSION = "1.1.3"          # raise it for each release; export_public.py puts it in files.json, and the release is tagged v<VERSION>
+VERSION = "1.2.0"
 URL = "https://raw.githubusercontent.com/OblivionsPeak/livery-kit/"
 LIST = "files.json"
 

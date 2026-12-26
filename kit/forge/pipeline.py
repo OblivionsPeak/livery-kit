@@ -6,6 +6,7 @@ import json, time
 from pathlib import Path
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
+from .. import livery as livery_dir
 from . import views as V, transfer as T, art as A, feature as F, wear as W, geometry as Q
 
 CELL = (960, 540)
@@ -78,15 +79,15 @@ def complete_prompt(brief):
             f"{brief}. Continue every stripe and shape seamlessly across the whole body. {KEEP}")
 
 
-def concept(car, livery, brief, ref=None, seeds=(1, 2, 3, 4), log=print, faults=()):
+def concept(car, livery, brief, ref=None, seeds=(1, 2, 3, 4), log=print, faults=(), logos=None):
     """One full-size picture of the car per seed (hero_<seed>.png); build() paints the rest of the car from it."""
     from .comfy import Comfy
     from .sweep import hero_prompt, width
-    L = V.R / "liveries" / livery; P = L / "forge"; P.mkdir(parents=True, exist_ok=True)
+    L = livery_dir(V.R, livery, car); P = L / "forge"; P.mkdir(parents=True, exist_ok=True)
     key = V.order(car)[0]; view = V.load(car, key); refim = Image.open(ref) if ref else None
     (P / "brief.json").write_text(json.dumps({"car": car, "brief": brief, "reference": str(ref) if ref else None, "view": key}, indent=1), encoding="utf-8")
     for w in A.unknown(F.plan(brief)[0]): log(f"WARNING: no colour called '{w}' here; add it to art.NAMES or use another word")
-    if not ref and (outs := layouts(car, P, brief, seeds, view, log, faults)): return outs
+    if not ref and (outs := layouts(car, P, brief, seeds, view, log, faults, logos)): return outs
     outs = []; drawn = A.plan(Q.plan(F.plan(W.plan(brief)[0])[0])[0])[0]          # fades and textures are drawn by code, klein paints them as one flat colour
     with Comfy(log) as c:
         for s in seeds:
@@ -97,9 +98,9 @@ def concept(car, livery, brief, ref=None, seeds=(1, 2, 3, 4), log=print, faults=
     return outs
 
 
-def layouts(car, P, brief, seeds, view, log=print, faults=()):
+def layouts(car, P, brief, seeds, view, log=print, faults=(), logos=None):
     """The concept pictures of a brief that leaves the layout open: the car in its template's own patterns, one per seed, no model needed. [] if it doesn't."""
-    from . import layout as Y
+    from . import layout as Y, logos as G
     from .space import xyz
     words, subjects = F.plan(W.plan(brief)[0]); words, shapes_ = Q.plan(words); pats = Y.load(car)
     if pats is None or not Y.wanted(brief, words, shapes_): return []
@@ -110,34 +111,34 @@ def layouts(car, P, brief, seeds, view, log=print, faults=()):
         g = {"subject": s, "seed": seeds[0], "on": [[int(c) for c in x] for x in cols[:2]], "faults": list(faults)}
         try: sheets.append(F.wrap(F.draw(s, g["on"], P, g["seed"], log, faults), car, X, islands, log=log, whole=F.whole(s))[0]); figs.append(g)
         except RuntimeError as e: log(f"artwork left out of the choice: {e}")
-    order = [int(m[1])] if m else Y.rank(pats, islands, X, f"{brief}|{seeds[0]}", bool(subjects), grades(car, pats, islands, X, [A.shine(c, f) for c, f in zip(cols, map(finishes(A.plan(words)[0], np.array(cols, np.uint8), (3, 2, 1)).get, range(3)))], Y.lone(words), sheets)); outs, used = [], {}
+    order = [int(m[1])] if m else Y.rank(pats, islands, X, f"{brief}|{seeds[0]}", bool(subjects), grades(car, pats, islands, X, [A.shine(c, f) for c, f in zip(cols, map(finishes(A.plan(words)[0], np.array(cols, np.uint8), (3, 2, 1)).get, range(3)))], Y.lone(words), sheets, G.placed(logos) if logos else ())); outs, used = [], {}
     for s, i in zip(seeds, order):
         lb, pal = Y.sheet(pats[i], islands, X, cols, vs, car, Y.lone(words)); f = P / f"hero_{s}.png"; Image.fromarray(V.render(view, pal[np.maximum(lb, 0)])).save(f); outs.append(f); used[f.name] = i
     b = json.loads((P / "brief.json").read_text(encoding="utf-8")); b["layouts"] = used; b.update({"figures": figs} if figs else {}); (P / "brief.json").write_text(json.dumps(b, indent=1), encoding="utf-8")
     log("layouts from the car's template: " + ", ".join(map(str, used.values())) + " (patterns and artwork are added in the build)"); return outs
 
 
-def grades(car, pats, islands, X, cols, lone, sheets):
+def grades(car, pats, islands, X, cols, lone, sheets, marks=()):
     """judge.grade() per layout in these colours, or None where the template's number places are not set up."""
     from . import judge as J, layout as Y
-    if not J.places(car)["numbers"]: return None
+    if not J.places(car)["numbers"] and not marks: return None
     fig = sheets[0] if sheets else None; out = []
     for p in pats:
         lb, pal = Y.sheet(p, islands, X, cols, lone=lone, rough=True); rgb = pal[np.maximum(lb, 0)]
         if fig is not None: a = fig[..., 3:] / 255; rgb = (rgb * (1 - a) + fig[..., :3] * a).astype(np.uint8)
-        out.append(J.grade(J.measure(car, rgb, fig)))
+        out.append(J.grade(J.measure(car, rgb, fig, marks=marks, dark=True)))
     return out
 
 
 def auto(car, livery, brief, log=print, seeds=(1, 2), logos=None):
     """Brief -> finished paint with nobody watching: one try, judged, and at most one revision. The better of the two is what comes back."""
-    from . import judge as J
+    from . import judge as J, logos as G
     tries = []
     for n, s in enumerate(seeds):
-        name = livery + ("" if n == 0 else "-rev"); L = build(car, name, concept(car, name, brief, seeds=(s,), log=log, faults=tries[-1][3] if tries else ())[0], log=log, logos=logos)
-        f = L / "art/forge_figure0.png"; m = J.measure(car, np.asarray(Image.open(L / "out/car.tga").convert("RGB")), np.asarray(Image.open(f).convert("RGBA")) if f.is_file() else None, any(map(F.whole, F.plan(brief)[1])))
+        name = livery + ("" if n == 0 else "-rev"); L = build(car, name, concept(car, name, brief, seeds=(s,), log=log, faults=tries[-1][3] if tries else (), logos=logos)[0], log=log, logos=logos)
+        f = L / "art/forge_figure0.png"; m = J.measure(car, np.asarray(Image.open(L / "out/car.tga").convert("RGB")), np.asarray(Image.open(f).convert("RGBA")) if f.is_file() else None, any(map(F.whole, F.plan(brief)[1])), G.placed(logos, L) if logos else ())
         m["faults"] += [r["kind"] for r in json.loads((L / "forge/inspect.json").read_text(encoding="utf-8")) if r["kind"] == "artwork missing"]; m["grade"] = J.grade(m); (L / "forge/judge.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
-        log(f"judged {name}: {m['grade']:.2f}, " + ("; ".join(m["faults"]) or "nothing wrong")); tries.append((m["grade"], -n, L, m["faults"]))
+        log(f"judged {name}: {m['grade']:.2f}, " + ("; ".join(m["faults"]) or "nothing wrong") + (f" ({', '.join(m['hard'])})" if m.get("hard") else "")); tries.append((m["grade"] - .1 * n, -n, L, m["faults"]))          # a revision has to be clearly better
         if not m["faults"]: break
     return max(tries)[2]
 
@@ -229,7 +230,7 @@ def _named_colour(name, pal):
 
 def build(car, livery, grid_png, log=print, fill_missing=False, reuse_complete=False, logos=None, top=True):
     from ..engine import Build
-    L = V.R / "liveries" / livery; P = L / "forge"; P.mkdir(parents=True, exist_ok=True); (L / "art").mkdir(exist_ok=True)
+    L = livery_dir(V.R, livery, car); P = L / "forge"; P.mkdir(parents=True, exist_ok=True); (L / "art").mkdir(exist_ok=True)
     brief = json.loads((P / "brief.json").read_text(encoding="utf-8")) if (P / "brief.json").is_file() else {}
     if Path(grid_png).name.startswith("hero_"): return build_sweep(car, L, P, grid_png, brief, logos, log)
     views = V.load_all(car)
@@ -285,8 +286,7 @@ def build(car, livery, grid_png, log=print, fill_missing=False, reuse_complete=F
     write_recipe(car, L, lb, pal, share, islands, grid_png, brief, lines)
     if logos:                          # optional: borrow an existing livery's logo placements (logos.packs(car))
         from . import logos as G
-        rec = G.apply(L, logos, lb, pal, log=log)
-        report += [{"kind": "logo hard to read", "art": a, "left": True} for a in I.logos_report(rec, lb, pal, base, log=log)]
+        G.apply(L, logos, lb, pal, log=log)
     Build(V.R, L, log=lambda *a: None).run()
     ag = T.agreement(tiles, views, pal, np.asarray(Image.open(L / "out/car.tga").convert("RGB")))
     score = float(np.mean(list(ag.values())))
@@ -344,7 +344,16 @@ def build_sweep(car, L, P, hero_png, brief, logos=None, log=print):
             d = np.linalg.norm(T.lab(np.asarray(pal, np.uint8)[None])[0] - T.lab(np.array([[a["to"]]], np.uint8))[0, 0], axis=1); k = int(d.argmin())
             if d[k] < 30 and k != a["colour"] and k not in said: st.setdefault("finish", {})[str(k)] = a["finish"]
     for f in ("state.json", "undo_000.json"): (P / f).write_text(json.dumps(st, indent=1), encoding="utf-8")
-    return finish(car, L, lb, st, tiles, views, log)
+    finish(car, L, lb, st, tiles, views, log)
+    if logos:          # judged on the finished paint: fades decide what a logo stands on
+        from . import logos as G
+        look = lambda: np.asarray(Image.open(L / "out/car.tga").convert("RGB")); was = look(); marks = G.placed(logos, L); lb2, names = G.repaint(lb, pal, islands, was, marks)
+        if lb2 is not None:
+            from . import layout as Y
+            lb2 = Y.blend(lb2, islands, {k: V.load(car, k) for k in V.order(car)}, Y.twins(car, islands))          # hatches in a repainted hood go with it
+            log("the shape under " + ", ".join(names) + " changes colour: the logo could not be read"); np.save(P / "labels.npy", lb2.astype(np.int8)); finish(car, L, lb2, st, tiles, views, log)
+            if G.survey(look(), G.placed(logos, L))[0] <= G.survey(was, marks)[0]: log("no better: taken back"); np.save(P / "labels.npy", lb.astype(np.int8)); finish(car, L, lb, st, tiles, views, log)
+    return L
 
 
 def finish(car, L, lb, st, tiles, views, log=print):
@@ -401,9 +410,8 @@ def finish(car, L, lb, st, tiles, views, log=print):
         Image.fromarray(np.dstack([sp[..., :3], sp[..., 3] * 255]).clip(0, 255).astype(np.uint8)).save(L / "art/forge_spec.png"); rec["spec_sheet"] = "art/forge_spec.png"
         f.write_text(json.dumps(rec, indent=1), encoding="utf-8"); (sheen or st.get("worn")) and log("finish: " + ", ".join([f"{k} lines" for k in sheen] + ([f"worn {st['worn']:.0%}"] if st.get("worn") else [])))
     if st["logos"]:
-        from . import logos as G, inspect as I
-        base = int(np.bincount(lb[lb >= 0]).argmax()); rec = G.apply(L, st["logos"], lb, pal, log=log)
-        report += [{"kind": "logo hard to read", "art": a, "left": True} for a in I.logos_report(rec, lb, pal, base, log=log)]
+        from . import logos as G
+        G.apply(L, st["logos"], lb, pal, rgb=G.beneath(L, json.loads((L / "recipe.json").read_text(encoding="utf-8")), lb, pal), log=log)
     Build(V.R, L, log=lambda *a: None).run()
     # klein's pictures hold flat colours: art inside a colour is no mismatch
     ag = T.agreement(tiles, views, pal, np.asarray(Image.open(L / ("out/layer_01_base.png" if st.get("art") or st.get("figures") or st.get("worn") else "out/car.tga")).convert("RGB")))

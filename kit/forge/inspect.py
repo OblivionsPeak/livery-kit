@@ -169,26 +169,3 @@ def run(lb, car, islands, base, gvt, gseen, lines=(), rounds=3, views=None, log=
         log("self-check: no defects found in the paint")
     if left: log(f"self-check: {len(left)} piece(s) still flagged, see inspect.json")
     return lb, report
-
-
-def logos_report(rec, lb, pal, base, log=print):
-    """Logos whose pixels mostly don't read on the paint under them (sponsor colours are never changed)."""
-    from . import logos as G
-    from PIL import Image
-    bad = []
-    for s in rec.get("steps", []):
-        if s.get("op") != "place": continue
-        a = rec.get("art", {}).get(s.get("art"), {})
-        if "file" not in a: continue
-        f = V.R / "liveries" / rec["name"] / a["file"]
-        if not f.is_file(): continue
-        img = Image.open(f)
-        under = G.footprint(lb, s["x"], s.get("y", 0), s["height"], img.width / img.height, s.get("rot", 0))
-        if not len(under): continue
-        cover = np.bincount(under, minlength=len(pal)) / len(under)
-        bgs = [pal[k] for k, c in enumerate(cover) if c > .2]
-        if G.legible(img, bgs, 2.2) < .5: bad.append(s["art"])
-    if bad:
-        names = sorted(set(b.removesuffix("_dark") for b in bad))
-        log("self-check: hard to read on this paint (no dark version in logo-library/dark): " + ", ".join(names))
-    return sorted(set(bad))

@@ -10,6 +10,7 @@ import json, subprocess, sys, time
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
+from .. import livery as livery_dir
 from . import views as V
 
 BRIEFS = [
@@ -44,7 +45,7 @@ def wait_for_gpu(log):
 
 def case(car, n, brief, fresh, log):
     from .pipeline import concept, build, score_hero, MIN_SCORE
-    livery = f"forge-bench-{car}-{n}"; P = V.R / "liveries" / livery / "forge"
+    livery = f"forge-bench-{car}-{n}"; P = livery_dir(V.R, livery, car) / "forge"
     for seed in SEEDS:                                   # the next seed only if klein redrew the car
         grid = P / f"hero_{seed}.png"
         if fresh or not grid.is_file():

@@ -37,7 +37,8 @@ def places(car):
     from .sweep import all_views
     isl = np.load(V.R / f"cars/{car}/islands.npz")["islands"]; X = xyz(car, isl, lambda *a: None); see = visible(car, isl) & np.isfinite(X[..., 0]) & (isl > 0); y = np.abs(X[..., 1]); wide = .6 * np.percentile(y[see], 98); s = np.s_[::EVERY, ::EVERY]
     at = [V.texel_index(w, *np.nonzero(w["mask"])) for w in all_views(car).values()]; ty, tx = np.concatenate([a[0] for a in at]), np.concatenate([a[1] for a in at]); k = see[ty, tx] & (y[ty, tx] > wide); ty, tx = ty[k][::3], tx[k][::3]; r = X[ty, tx, 0] < -.05          # by texels, hidden inner walls made a plain gold side look busy
-    return {"X": X[s], "numbers": [(m[s], float(np.median(X[..., 0][m & np.isfinite(X[..., 0])]))) for m in boxes(car, isl, X)], "see": see[s], "rear": (ty[r] // EVERY, tx[r] // EVERY), "side": (ty // EVERY, tx // EVERY)}
+    dark = json.loads((V.R / f"cars/{car}/car.json").read_text(encoding="utf-8")).get("number_dark", False)          # the Caterham wears its number in black
+    return {"dark": dark, "X": X[s], "numbers": [(m[s], float(np.median(X[..., 0][m & np.isfinite(X[..., 0])]))) for m in boxes(car, isl, X)], "see": see[s], "rear": (ty[r] // EVERY, tx[r] // EVERY), "side": (ty // EVERY, tx // EVERY)}
 
 
 def busy(L, at, off):
@@ -48,11 +49,11 @@ def busy(L, at, off):
     return float(np.clip(np.linalg.norm(q - main, axis=1) / 50, 0, 1).mean())
 
 
-def measure(car, rgb, figure=None, whole=False):
-    """{number, art, rear, side: 0..1, faults: [..]}. rgb: the paint with everything on it; figure: the artwork's own RGBA sheet;
+def measure(car, rgb, figure=None, whole=False, marks=(), dark=False):
+    """{number, art, rear, side: 0..1, faults: [..]}. marks: logos.placed(), judged too (dark: logos.survey). rgb: the paint with everything on it; figure: the artwork's own RGBA sheet;
     whole: it is a creature of thin limbs, which nearly all in black is a scribble (hornet, 2026-12-24). A black head still reads."""
     G = places(car); s = np.s_[::EVERY, ::EVERY]; L = T.lab(np.ascontiguousarray(rgb[s])); al = np.zeros(L.shape[:2], np.uint8) if figure is None else (figure[s][..., 3] > 100).astype(np.uint8); k = np.ones((3, 3), np.uint8)
-    num = [(float(((L[m][:, 0] < 70) & (al[m] == 0)).mean()), x) for m, x in G["numbers"]]; main = [v for v, x in num if x > -.3] or [1.]          # the small one on a GT3's tail hardly counts
+    num = [(float(((L[m][:, 0] > 40 if G.get("dark") else L[m][:, 0] < 70) & (al[m] == 0)).mean()), x) for m, x in G["numbers"]]; main = [v for v, x in num if x > -.3] or [1.]          # the small one on a GT3's tail hardly counts
     out = {"number": min(main), "rear": busy(L, G["rear"], cv2.dilate(al, np.ones((13, 13), np.uint8))), "side": busy(L, G["side"], al), "art": None}
     if al.any():
         ring = (cv2.dilate(al, k, iterations=8) > 0) & (cv2.dilate(al, k, iterations=4) == 0) & G["see"]; own = (al > 0) & G["see"]          # past the outline round it
@@ -62,9 +63,13 @@ def measure(car, rgb, figure=None, whole=False):
         p = G["X"][(al > 0) & G["see"] & (G["X"][..., 1] > 0)]; out["size"] = float(np.prod(np.ptp(np.percentile(p[:, ::2], (1, 99), axis=0), axis=0))) if len(p) else 0.
         if out["size"] < SMALL: out["faults"].append("artwork too small")
     if whole and al.any() and (L[al > 0][:, 0] < 22).mean() > DARK: out["faults"].append("drawing too dark to read")
+    if marks:
+        from . import logos
+        out["logos"], out["hard"] = logos.survey(rgb, marks, dark)
+        if out["hard"]: out["faults"].append("logos hard to read")
     return out
 
 
 def grade(m):
     """One number to rank by: each fault costs more than any looks can make up."""
-    return min(m["number"], .9) + min(m["rear"], .3) / .3 * .5 + (0 if m["art"] is None else min(m["art"], .85)) - len(m["faults"])
+    return min(m["number"], .9) + min(m["rear"], .3) / .3 * .5 + (0 if m["art"] is None else min(m["art"], .85)) - 2 * (1 - m.get("logos", 1)) - len(m["faults"])

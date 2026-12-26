@@ -21,6 +21,10 @@ class Judge(unittest.TestCase):
     def test_white_under_the_number_is_a_fault(self):
         self.paint[200:280, 200:280] = 245; m = J.measure("x", self.paint); self.assertEqual(m["faults"], ["number hard to read"]); self.assertLess(J.grade(m), J.grade(J.measure("x", np.where(self.paint > 240, 20, self.paint).astype(np.uint8))))
 
+    def test_a_black_number_needs_light_paint(self):
+        J.places("x")["dark"] = True; self.assertEqual(J.measure("x", self.paint)["faults"], ["number hard to read"] if J.T.lab(self.paint[:1, :1])[0, 0, 0] < 40 else [])
+        self.paint[200:280, 200:280] = 245; self.assertEqual(J.measure("x", self.paint)["faults"], []); self.paint[200:280, 200:280] = 15; self.assertEqual(J.measure("x", self.paint)["faults"], ["number hard to read"])
+
     def test_plain_sides_are_a_fault(self):
         self.paint[:] = (150, 15, 20); self.assertEqual(J.measure("x", self.paint)["faults"], ["bare rear sides"])
 
@@ -36,6 +40,11 @@ class Judge(unittest.TestCase):
     def test_a_whole_creature_all_in_black_is_a_fault_a_black_head_is_not(self):
         fig = np.zeros((2048, 2048, 4), np.uint8); fig[1700:1900, 300:500, 3] = 255; self.paint[1700:1900, 300:500] = 5
         self.assertEqual(J.measure("x", self.paint, fig, True)["faults"], ["drawing too dark to read"]); self.assertEqual(J.measure("x", self.paint, fig)["faults"], [])
+
+    def test_unreadable_logos_are_a_fault_and_cost_the_layout_its_place(self):
+        a = np.zeros((40, 200, 4), np.uint8); a[6:34, 10:190:12] = a[6:34, 14:190:12] = 250; a[..., :3] = 250; a[6:34, 20:180, 3] = 255
+        marks = [("w", a, {"x": 600, "y": 1700, "height": 40})]; good = J.measure("x", self.paint, marks=marks); self.assertEqual(good["faults"], []); self.paint[1600:1800, 300:900] = 245
+        bad = J.measure("x", self.paint, marks=marks); self.assertEqual((bad["faults"], bad["hard"]), (["logos hard to read"], ["w"])); self.assertLess(J.grade(bad), J.grade(good) - 1)
 
 
 class Choice(unittest.TestCase):

@@ -207,7 +207,7 @@ class Figure(unittest.TestCase):
         self.assertEqual(Q.plan("matte black body with bold copper chevrons, copper mirrors")[1][0]["colours"], ["copper"])
         self.assertEqual(A.rgb("forest green"), [24, 72, 40]); self.assertLess(sum(A.rgb("dark olive green")), sum(A.rgb("olive green"))); self.assertEqual(A.rgb("charcoal grey"), [56, 57, 60])
         import re; self.assertEqual(re.findall(A._C, "a covered tank in navy blue", re.I), ["navy blue"])          # no red, no tan
-        self.assertEqual(A.unknown("puce body fading into zaffre, gold mirrors"), ["puce", "zaffre"]); self.assertEqual(A.unknown("matte black body, silver wing mirrors"), [])
+        self.assertEqual(A.unknown("puce body fading into zaffre, gold mirrors"), ["puce", "zaffre"]); self.assertEqual(A.unknown("matte black body, silver wing mirrors"), []); self.assertEqual(A.unknown("british racing green body, yellow accents"), [])
 
     def test_a_creature_needs_no_word_like_graphic(self):
         self.assertEqual(F.plan("forest green body, a gold stag head on each side, gold mirrors"), ("forest green body, gold mirrors", ["gold stag head"]))

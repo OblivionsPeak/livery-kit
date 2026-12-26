@@ -187,10 +187,10 @@ class Forge(tk.Tk):
         if self.busy or not car or not brief or not livery:
             return messagebox.showinfo("Forge", "Pick a car, type a brief and a livery name first.") if not self.busy else None
         if not self.ready(car): return
-        n = int(self.seeds.get() or 4)
+        n = int(self.seeds.get() or 4); pack = self.logos.get(); pack = None if pack in ("", NO_LOGOS) else pack
         self.livery = livery; self.pick = None; self.livery_dir = None; self.show_grids([]); self.board.delete("all")
         self.say(f"Generating {n} concept(s) on the GPU...")
-        self.run_bg(lambda: pipeline.concept(car, livery, brief, ref=self.ref, seeds=tuple(random.sample(range(1, 100000), n)), log=self.say),
+        self.run_bg(lambda: pipeline.concept(car, livery, brief, ref=self.ref, seeds=tuple(random.sample(range(1, 100000), n)), log=self.say, logos=pack),
                     self.show_grids)
 
     def show_grids(self, grids):
@@ -378,4 +378,5 @@ class Cars(tk.Toplevel):
 
 
 if __name__ == "__main__":
+    kit.tidy(ROOT)          # liveries from before version 1.2 go into their car's folder
     app = Forge(); app.look_for_update(); app.mainloop()
