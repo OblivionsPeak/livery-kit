@@ -6,6 +6,23 @@ from PIL import Image
 from kit.forge import art as A, feature as F, wear as W, pipeline as P, shapes as H, geometry as Q, space, views as V
 
 
+class PanelGaps(unittest.TestCase):
+    """The strip between two panels is part of what the sim shows at a joint (a cream line across a bull's snout, 2026-12-26)."""
+    def setUp(self):
+        self.isl = np.zeros((60, 60), int); self.isl[5:25, 5:55] = 1; self.isl[33:55, 5:55] = 2          # 8 px apart
+        self.im = np.zeros((60, 60, 4), np.uint8); self.im[self.isl == 1] = (200, 0, 0, 255); self.im[self.isl == 2] = (0, 0, 200, 255); self.im[:, 30:][self.isl[:, 30:] == 2] = 0
+
+    def test_a_picture_runs_on_from_the_nearer_panel(self):
+        a = A.past(self.im, self.isl); self.assertEqual(a[27, 15].tolist(), [200, 0, 0, 255]); self.assertEqual(a[31, 15].tolist(), [0, 0, 200, 255])
+
+    def test_a_bare_panel_stays_bare_to_its_edge_and_no_panel_changes(self):
+        a = A.past(self.im, self.isl); self.assertEqual(a[31, 45, 3], 0); on = self.isl > 0; np.testing.assert_array_equal(a[on], self.im[on]); self.assertEqual(A.past(self.im, self.isl, 2)[2, 15, 3], 0)
+
+    def test_enlarged_by_the_engine_the_edge_keeps_its_full_colour(self):
+        big = lambda a: np.asarray(Image.fromarray(a).resize((120, 120), Image.LANCZOS))[48:50, 20:60, 3].min()
+        self.assertLess(big(self.im), 250); self.assertEqual(big(A.past(self.im, self.isl)), 255)
+
+
 class Plan(unittest.TestCase):
     def test_fade_words_leave_a_solid_colour_for_klein(self):
         for b in ("silver body with a purple to orange colour fade along the sides", "silver body, sides fading from purple to orange",

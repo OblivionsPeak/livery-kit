@@ -165,6 +165,12 @@ def flat(m, res=.0007):
     ys, xs = np.nonzero(m); return np.stack([xs * res, np.full(len(xs), 2.), ys * res], -1).astype(np.float32)
 
 
+def past(im, islands, wide=24):
+    """A full-sheet picture run on into the strips between panels, each from the panel nearest to it. The sim blends a little of the strip into every
+    joint, and there the colour under the artwork drew a cream line across a bull's snout (Dallara, 2026-12-26). Panels stay as they are."""
+    d, j = ndi.distance_transform_edt(islands == 0, return_indices=True); m = (d > 0) & (d <= wide); out = im.copy(); out[m] = im[j[0][m], j[1][m]]; return out
+
+
 def write(items, lb, pal, X, folder, sheen=None):
     """One full-sheet picture per colour that carries art -> {colour: file}. Only where that colour is, plus a rim, as the
     recipe clips it to the (smoothed) shape. sheen: a dict to fill with {finish: (N,N) 0..1} for lines with a finish of their own."""

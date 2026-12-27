@@ -57,6 +57,17 @@ under the Apache 2.0 licence. No Hugging Face login is needed.
 
 The portable package and a normal install with its own `venv` both work. The ComfyUI Desktop app does not.
 
+### Better animals (optional)
+
+Forge can draw three versions of an animal or character and let a second model pick the best one. Install [Ollama](https://ollama.com),
+then run this once (6 GB):
+
+```
+ollama pull qwen3-vl:8b
+```
+
+Forge finds it by itself. It runs on your PC and adds about a minute per animal. Without it, Forge uses its first drawing.
+
 ## Set up a car (once)
 
 In Forge, press **Cars...** and type your iRacing customer ID (the number in `car_123456.tga`). Then, for each car you want:
@@ -101,8 +112,8 @@ Things a brief understands:
 
 ## What it does not do well
 
-- It cannot tell whether an animal looks right. It redraws artwork that is too dark or too small, but a hornet may still look like a beetle. Click the car, then **Side artwork > Draw again**.
-- Artwork that crosses a panel gap can show a thin line there.
+- Without the better animals step above it cannot tell whether an animal looks right. It redraws artwork that is too dark or too small, but a hornet may still look like a beetle. Click the car, then **Side artwork > Draw again**.
+- Artwork that crosses a panel gap can be a little out of line there.
 - The race number is drawn by iRacing. Forge keeps artwork away from it and checks that it can be read, but look at it in the sim.
 - No sponsor logos. Add those in your paint program: the finished sheet is `liveries/<car>/<name>/out/car.tga`.
 

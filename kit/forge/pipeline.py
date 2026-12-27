@@ -378,7 +378,7 @@ def finish(car, L, lb, st, tiles, views, log=print):
         from .space import xyz
         f = L / "recipe.json"; rec = json.loads(f.read_text(encoding="utf-8")); e = Y.edges(car, st["layout"], Y.load(car)[st["layout"]], lb, islands, xyz(car, islands, log), [rec["materials"][f"c{k}"]["colour"] for k in range(len(pal))])
         if e is not None:
-            Image.fromarray(e.repeat(2, 0).repeat(2, 1)).save(L / "art/forge_edges.png")          # at the engine's own size: enlarged by it, single pixels grew halos
+            e = A.past(e, islands); Image.fromarray(e.repeat(2, 0).repeat(2, 1)).save(L / "art/forge_edges.png")          # at the engine's own size: enlarged by it, single pixels grew halos
             rec.setdefault("art", {})["edges"] = {"file": "art/forge_edges.png"}; rec["steps"].append({"op": "texture", "note": "soft edges", "art": "edges"}); f.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     sheen = {}; fin = {**finishes(said, pal, st["share"]), **{int(k): v for k, v in st.get("finish", {}).items()}}; metal = any(f in ("metallic", "chrome") for f in fin.values())
     if st.get("art"):
@@ -392,7 +392,7 @@ def finish(car, L, lb, st, tiles, views, log=print):
     if drawn:
         f = L / "recipe.json"; rec = json.loads(f.read_text(encoding="utf-8"))
         for n, (what, a) in enumerate(drawn):
-            Image.fromarray(a).save(L / f"art/forge_figure{n}.png"); rec.setdefault("art", {})[f"figure{n}"] = {"file": f"art/forge_figure{n}.png"}
+            Image.fromarray(A.past(a, islands)).save(L / f"art/forge_figure{n}.png"); rec.setdefault("art", {})[f"figure{n}"] = {"file": f"art/forge_figure{n}.png"}
             rec["steps"].append({"op": "texture", "note": what, "art": f"figure{n}"})
         f.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     if sheen or st.get("worn") or drawn or metal:
@@ -404,10 +404,10 @@ def finish(car, L, lb, st, tiles, views, log=print):
         for _, a in drawn: t = a[..., 3:].astype(np.float32) / 255; sp = np.dstack([np.where(t > 0, MATS["gloss"], sp[..., :3]), np.maximum(sp[..., 3:], t)])          # artwork is gloss, whatever it lies on
         if st.get("worn"):
             from .space import xyz
-            col, w = W.sheets(xyz(car, islands, log), islands, st["worn"]); Image.fromarray(col).save(L / "art/forge_worn.png")
+            col, w = W.sheets(xyz(car, islands, log), islands, st["worn"]); Image.fromarray(A.past(col, islands)).save(L / "art/forge_worn.png")
             rec.setdefault("art", {})["worn"] = {"file": "art/forge_worn.png"}; rec["steps"].append({"op": "texture", "note": "worn paint", "art": "worn"})
             a, b = w[..., 3:].astype(np.float32) / 255, sp[..., 3:]; k = a + b * (1 - a); sp = np.dstack([(w[..., :3] * a + sp[..., :3] * b * (1 - a)) / np.maximum(k, 1e-4), k])
-        Image.fromarray(np.dstack([sp[..., :3], sp[..., 3] * 255]).clip(0, 255).astype(np.uint8)).save(L / "art/forge_spec.png"); rec["spec_sheet"] = "art/forge_spec.png"
+        sp = A.past(sp, islands); Image.fromarray(np.dstack([sp[..., :3], sp[..., 3] * 255]).clip(0, 255).astype(np.uint8)).save(L / "art/forge_spec.png"); rec["spec_sheet"] = "art/forge_spec.png"
         f.write_text(json.dumps(rec, indent=1), encoding="utf-8"); (sheen or st.get("worn")) and log("finish: " + ", ".join([f"{k} lines" for k in sheen] + ([f"worn {st['worn']:.0%}"] if st.get("worn") else [])))
     if st["logos"]:
         from . import logos as G

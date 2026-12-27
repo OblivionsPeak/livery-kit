@@ -34,14 +34,15 @@ LOOKS = {"panther": "a black panther with plain solid black fur, no stripes and 
          "orca": "a killer whale: glossy black head, a large white oval patch behind the small eye, white chin and throat, blunt rounded snout, open jaws with cone-shaped teeth", "shark": "a great white shark with a smooth cone-shaped snout, one tiny thin nostril slit low near the tip and no round hole in the snout, black eye, gill slits and open jaws with rows of triangular teeth",
          "eagle": "a bald eagle with white head feathers and a hooked yellow beak", "falcon": "a peregrine falcon with a dark hood, a dark stripe below the eye and a short hooked beak", "hawk": "a hawk with brown feathers and a short hooked beak",
          "owl": "an owl with a round face, large orange eyes and ear tufts", "phoenix": "a phoenix bird with a hooked beak and a crest of flame feathers", "bull": "a bull with thick forward-curving horns and a nose ring", "rhino": "a rhinoceros with one long horn and folded grey skin",
-         "samurai": "a samurai wearing a horned kabuto helmet and a snarling mask", "viking skull": "a bare human skull with no beard and no skin, wearing a plain iron viking helmet with a nose guard, no horns", "viking": "a bearded viking wearing a plain iron helmet with a nose guard, no horns", "spartan": "a spartan wearing a bronze helmet with a tall red crest", "knight": "a knight wearing a closed steel helmet with a plume"}
+         "samurai": "a samurai wearing a horned kabuto helmet and a snarling mask", "viking skull": "a bare human skull with no beard and no skin, wearing a plain iron viking helmet with a nose guard, no horns", "viking": "a bearded viking wearing a plain iron helmet with a nose guard, no horns", "bat": "a bat, the flying animal, with a small furry body, large pointed ears and two wide leathery wings spread open", "spartan": "a spartan wearing a bronze helmet with a tall red crest", "knight": "a knight wearing a closed steel helmet with a plume"}
 
 
 # no head and neck to show: a scorpion drawn as a portrait was a tangle (2026-12-23)
 WHOLE = r"\b(?:scorpion|spider|tarantula|crab|lobster|octopus|squid|kraken|jellyfish|bee|wasp|hornet|beetle|mantis|butterfly|moth|dragonfly|bat|stingray|turtle)s?\b"
+REARING = r"\bcobras?\b"          # its hood spreads below the head: drawn as a head it was a dragon every time (2026-12-26)
 
 
-def whole(subject): return bool(re.search(WHOLE, subject, re.I))
+def whole(subject): return bool(re.search(f"{WHOLE}|{REARING}", subject, re.I))
 
 
 # what a redraw is told about the drawing before it: the same words gave the same black hornet again (2026-12-24)
@@ -49,14 +50,30 @@ FIX = {"drawing too dark to read": "Painted mostly in bright saturated colours a
        "artwork too small": "The figure is long and low, about twice as wide as tall, stretched forward to the left with everything behind the face streaming back to the right. "}
 
 
-def prompt(subject, pal, back, faults=()):
+# "long and low, head to the left" bent whole creatures out of shape: hornets like beetles, an octopus with a beak. No one pose suits all (2026-12-26)
+LIFE = "floating in empty air with nothing under it, true to life anatomy, every limb clearly separated, bold simple shapes, clear space around it. "
+POSES = ("the whole creature in the classic pose it is best known for, instantly recognisable, facing left, " + LIFE, "the whole creature in a fierce attacking pose, three-quarter view facing left, " + LIFE,
+         "the whole creature seen from directly above, head pointing left, all its limbs spread out evenly, " + LIFE)
+
+# upright it filled a tenth of a Porsche's side (2026-12-26)
+STRIKES = ("the head and the wide open hood only, three-quarter view facing left, mouth open to bite, the neck breaks up into sharp angular shards and speed slashes that trail far away to the right edge, about twice as wide as tall, clear space around it. ",
+           "the snake striking forward to the left, head and spread hood at the left, its long body stretched out low behind it to the right in loose waves, about twice as wide as tall, no legs, " + LIFE,
+           "the snake lunging to the left out of wide flat coils that lie to the right, spread hood, open mouth, about twice as wide as tall, no legs, " + LIFE)
+WIDE = 1.25          # width by height a side needs: the flank is long and low
+
+
+def look(subject):
     # a viking skull is no bearded viking
-    look = next((v for k, v in LOOKS.items() if re.search(rf"\b{k}s?\b(?! skull)", subject, re.I)), ""); subject = f"{subject}, {look}" if look else subject
-    cols = ", ".join("#%02x%02x%02x" % tuple(int(x) for x in c) for c in pal)
-    pose = ("the whole creature seen from the side, head to the left, body long and low and about twice as wide as tall, every limb clearly separated, bold simple shapes, clear space around it. "
+    v = next((v for k, v in LOOKS.items() if re.search(rf"\b{k}s?\b(?! skull)", subject, re.I)), ""); return f"{subject}, {v}" if v else subject
+
+
+def prompt(subject, pal, back, faults=(), pose=None):
+    """pose: one of POSES. Without it the words are those of 2026-12-23, which name the drawings of older liveries."""
+    cols = ", ".join("#%02x%02x%02x" % tuple(int(x) for x in c) for c in pal); fix = "".join(FIX.get(k, "") for k in faults if not (pose and k == "artwork too small"))
+    pose = pose or ("the whole creature seen from the side, head to the left, body long and low and about twice as wide as tall, every limb clearly separated, bold simple shapes, clear space around it. "
             if re.search(WHOLE, subject, re.I) else "huge close-up of only the head and neck in strict side profile facing left, the whole head in the picture with clear space around it, "
             "the neck breaks up into sharp angular shards and speed slashes that trail away to the right edge. ")
-    return (f"{subject}: {pose}{''.join(FIX.get(f, '') for f in faults)}"
+    return (f"{look(subject)}: {pose}{fix}"
             f"Bold professional race car wrap illustration, dramatic highlights and shadows, crisp ink linework, rich detail, colours that stand out on {cols}. "
             f"One single figure, isolated on a perfectly flat plain solid {back} background, no ground, no shadow, no text, no frame, no car.")
 
@@ -80,16 +97,39 @@ def cutout(im, back):
     ys, xs = np.nonzero(fg); return Image.fromarray(np.dstack([rgb, (alpha * 255).astype(np.uint8)])).crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
 
 
+def versions(subject, pal, back, seed, faults=(), log=print, rounds=2):
+    """The best of three drawings. More tries of the same words repeat the same mistake, so a whole creature gets three poses. If the best still
+    isn't recognised, one more round. Without a vision model (pick.py): the first drawing."""
+    from . import pick
+    from .comfy import Comfy
+    judge = pick.ready(); top = None
+    for n in range(rounds if judge else 1):
+        ask = [(prompt(subject, pal, back, faults, p), seed + 100 * n) for p in (STRIKES if re.search(REARING, subject, re.I) else POSES)] if whole(subject) else [(prompt(subject, pal, back, faults), seed + 100 * n + 10 * k) for k in range(3)]
+        log(f"drawing the artwork: {subject}" + (f", {len(ask)} versions" if judge else ""))
+        with Comfy(log) as c: ims = [c.edit(t, [], s, width=1600, init=Image.new("RGB", (1600, 832), "white")) for t, s in ask[:None if judge else 1]]
+        ims = ([top] if top else []) + ims
+        if not judge: return ims[0]
+        cuts = []
+        for im in ims:
+            try: cuts.append((im, cutout(im, back)))
+            except RuntimeError: pass          # nothing on the backdrop
+        if not cuts: top = ims[0]; continue
+        cuts = [c for c in cuts if c[1].width >= WIDE * c[1].height] or cuts
+        try: i, same = pick.best(subject, look(subject), [c for _, c in cuts], log)
+        except (OSError, ValueError, KeyError) as e: log(f"  the vision model gave no answer ({e}): first drawing taken"); return cuts[0][0]
+        finally: pick.release()
+        top = cuts[i][0]
+        if same: break
+        log(f"  not recognised as {subject}" + (": drawing again" if n + 1 < rounds else ": kept as the best there is"))
+    return top
+
+
 def draw(subject, pal, P, seed=1, log=print, faults=()):
     """Cut-out artwork file for a subject (cached by what was asked)."""
     P_, far = T.lab(np.asarray(pal, np.uint8)[None])[0], {}
     for b, c in BACK.items(): far[b] = np.linalg.norm(P_ - T.lab(np.array([[c]], np.uint8))[0, 0], axis=1).min()
     back = max(("green", "magenta"), key=far.get); text = prompt(subject, pal, back, faults); f = P / f"feature_{hashlib.md5(f'{text}|{seed}'.encode()).hexdigest()[:12]}.png"
-    if not f.is_file() and not f.with_suffix(".raw.png").is_file():
-        from .comfy import Comfy
-        log(f"drawing the artwork: {subject}")
-        with Comfy(log) as c: im = c.edit(text, [], seed, width=1600, init=Image.new("RGB", (1600, 832), "white"))
-        im.save(f.with_suffix(".raw.png"))
+    if not f.is_file() and not f.with_suffix(".raw.png").is_file(): versions(subject, pal, back, seed, faults, log).save(f.with_suffix(".raw.png"))
     raw, cut = f.with_suffix(".raw.png"), f.with_suffix(".cut2.png")          # cut anew when the cutting changes, no redraw
     if raw.is_file():
         if not cut.is_file(): cutout(Image.open(raw), back).save(cut)
