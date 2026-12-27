@@ -1,18 +1,26 @@
-"""Hard-edged graphics drawn by code in car space: chevrons, triangles, side slashes, stripes down the centre, a diagonal two-tone split, tiger stripes, camouflage. klein
+"""Hard-edged graphics drawn by code in car space: chevrons, triangles, side slashes, stripes down the centre or along the sides, a diagonal two-tone split, tiger stripes,
+veins, honeycomb, lightning, camouflage. klein
 turns these into blobs; here each is one shape across every panel, alike on both sides."""
-import re
+import hashlib, re
 import numpy as np
 from scipy.spatial import cKDTree
 from . import art as A, shapes as H
 
-_AD = r"(?:(?:an?|the|one|two|three|bold|big|large|wide|sharp|thin|geometric|angular|single|twin|small) )*"
+_AD = r"(?:(?:an?|the|one|two|three|bold|big|large|wide|broad|sharp|thin|geometric|angular|single|twin|small|cool|nice|some|bright|glowing|jagged|straight|horizontal|parallel) )*"
 _CAMO = r"(?:(?:digital|pixel|splinter|angular|geometric|woodland|urban|desert|arctic|military|army) )*"
 _COL = rf"{A._C}(?: and {A._C})?"; _END = r"(?:(?!,|;|\.| and | with ).)*"
 _LIST = rf"{A._C}(?:(?:,? and |, ){A._C})?(?:(?:,? and |, ){A._C})?(?:(?:,? and |, ){A._C})?"
 _BETWEEN = rf"(?:,?(?: and| with)? (?:an? )?(?:(?:thin|fine|narrow|sharp|bold) )*{A._C} (?:pin)?(?:line|stripe) (?:between(?: them| the two| the halves)?|dividing them|separating them|along the split))?"
-WANT = {"chevrons": re.compile(rf",?\s*(?:\b(?:with|and) )*{_AD}{_COL} {_AD}chevrons?\b{_END}", re.I),
+_OVER = r"(?: (?:laid|painted|drawn|running|going|placed|put))?(?: (?:over (?:the )?top(?: of (?:it|that))?|on top(?: of (?:it|that))?|(?:all )?(?:over|across|on) (?:it|(?:the )?(?:(?:whole|entire) )?(?:car|body|bodywork))|all over(?: it)?|(?:down|along|on) (?:the |each |both )*(?:sides?|flanks?)))?"
+WANT = {"lines": re.compile(rf",?\s*(?:\b(?:with|and) )*(?P<how>{_AD}){_COL} {_AD}stripes?\b (?:running |going )?(?:along|on|across|down) (?:the |each |both )*(?:sides?|flanks?)\b", re.I),
+        "veins": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}(?:veins?|cracks?|crackle|cracked|kintsugi|marble|marbled|spider ?webs?|webs?|webbing)(?: (?:veins?|lines?|pattern|effect|design))*\b{_OVER}", re.I),
+        "honeycomb": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}(?:honeycombs?|hexagons?|hexagonal|hex)(?: (?:grid|mesh|pattern|effect|design|shapes))*\b{_OVER}", re.I),
+        "lightning": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}(?:lightning|thunder ?bolts?|electricity)(?: (?:bolts?|strikes?|streaks?|pattern|effect|design))*\b{_OVER}", re.I),
+        # a pattern nobody described: one of ours. klein's own fell apart into scraps (Valkyrie, 2026-12-26)
+        "pattern": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}patterns?\b{_OVER}", re.I),
+        "chevrons": re.compile(rf",?\s*(?:\b(?:with|and) )*{_AD}{_COL} {_AD}chevrons?\b{_END}", re.I),
         "triangles": re.compile(rf",?\s*(?:\b(?:with|and) )*{_AD}{_COL} {_AD}triangles?\b{_END}", re.I),
-        "slash": re.compile(rf",?\s*(?:\b(?:with|and) )*{_AD}{_COL} {_AD}(?:slash(?:es)?|stripes?)\b (?:along|on|across|down) (?:the |each |both )*(?:sides?|flanks?)\b", re.I),
+        "slash": re.compile(rf",?\s*(?:\b(?:with|and) )*{_AD}{_COL} {_AD}slash(?:es)?\b (?:along|on|across|down) (?:the |each |both )*(?:sides?|flanks?)\b", re.I),
         "split": re.compile(rf"(?:two[- ]tone:? ?)?{A._C} (?:upper|top)(?: half)?(?:,| and|, and) {A._C}(?: green)? (?:lower|bottom)(?: half)?(?:,? (?:split|divided|separated) by {_END})?", re.I),
         "lower": re.compile(rf"{A._C} (?:body|car|base|paint)(?: with|,| and)+ (?:an? |the )?{A._C} (?:lower|bottom) (?:half|part|section)" + _BETWEEN, re.I),
         "centre": re.compile(rf",?\s*(?:\b(?:with|and) )*(?P<how>(?:(?:an?|the|one|two|twin|double|dual|bold|big|large|wide|broad|thick|thin|narrow|single|small) )*){_COL} (?P<how2>(?:(?:racing|twin|double|centre|center|wide|thin) )*)stripes?\b(?P<at> (?:down|along|over|through|up|on) (?:the )?(?:centre|center|middle)(?: ?line)?(?: of the (?:car|body))?)?", re.I),
@@ -33,10 +41,13 @@ def plan(brief):
     items = []
     for kind, w in WANT.items():
         m = w.search(brief)
+        if m and kind == "pattern" and re.match(r" (?:of|with|like|on|at|in|along|across)\b", brief[m.end():], re.I): continue          # goes on to describe it
         if not m or kind == "camo" and re.match(r"[\w ]*?\b(?:on|over|at|across|along) (?!the whole|the entire|all)", brief[m.end():], re.I): continue
         if kind == "centre" and not (m["at"] or re.search(r"cent(?:re|er)|racing", m["how2"], re.I)): continue          # stripes elsewhere stay klein's
-        cs = re.findall(A._C, m[0], re.I) if kind in ("camo", "lower") else [c for c in ((m[2], m[3]) if kind == "centre" else m.groups()[:2]) if c]
+        cs = re.findall(A._C, m[0], re.I) if kind in ("camo", "lower") else [c for c in ((m[2], m[3]) if kind in ("centre", "lines") else m.groups()[:2]) if c]
         items.append({"kind": "split" if kind == "lower" else kind, "colours": [c.lower() for c in cs]}); stay = f"{cs[0]} body" if kind in ("split", "lower") else ""
+        if kind == "pattern": items[-1]["kind"] = ("veins", "honeycomb")[int(hashlib.md5(brief.encode()).hexdigest(), 16) % 2]
+        if kind == "lines": how = m["how"].lower(); items[-1].update(count=1 if m[0].lower().endswith("stripe") or "stripes" not in m[0].lower() else 3 if "three" in how else 2, half=.012 if re.search("wide|broad|thick|big|large|bold", how) else .0045 if re.search("thin|narrow|small", how) else .008)
         if kind == "centre":
             how = (m["how"] + m["how2"]).lower(); items[-1].update(half=.055 if re.search("wide|broad|thick|big|large|bold", how) else .016 if re.search("thin|narrow|small", how) else .034, twin=bool(re.search("two|twin|double|dual|racing", how) and "stripes" in m[0].lower()))
         if kind == "tiger":
@@ -69,6 +80,30 @@ def where(kind, sh, n, it={}):
     if kind == "tiger":             # bands round the body, bent by slow noise, swelling and tapering out; alike on both sides
         q = np.stack([x, np.abs(p[:, 1]), p[:, 2]], -1).astype(np.float32); bend = A.noise(q, (9, 9, 9), 71)[0]; fat = A.noise(q, (7, 16, 16), 72)[0]; rag = A.noise(q, (45, 45, 45), 73)[0]
         s = np.sin(2 * np.pi * (x * 13 + .35 * np.abs(p[:, 1]) * 13 + .42 * bend + .05 * rag)); out[~H.part(sh, "mirrors") & (s > .15 - .55 * fat)] = 0; return out
+    if kind == "lines":             # level bands along the flank, at the height that has most bodywork: between the wheels and past them
+        g = side & (z > .03) & (z < .17); n_, e = np.histogram(z[g & (np.abs(x) < .38)], 28, (.03, .17)); h, k = it["half"], it["count"]; tall = (2 * k - 1) * 2 * h; m = (e[:-1] + e[1:]) / 2
+        room = [n_[(m > a) & (m < a + tall)].mean() if ((m > a) & (m < a + tall)).any() else 0 for a in m]; a = m[int(np.argmax(room))]
+        t = (z - a) / (2 * h); on = side & (t >= 0) & (t < 2 * k - 1); band = t.astype(int); out[on & (band % 2 == 0)] = (band[on & (band % 2 == 0)] // 2) % n; return out
+    if kind in ("veins", "lightning"):          # the walls between scattered points, bent and broken, thick and thin: nothing to line up at a joint, as they are cut from space
+        # itself. The points lie on the bodywork: a wall between two floating ones ran along the nose as a blot. Lightning is the same drawn out along the car and jagged:
+        # bolts laid on flat, from the side or unrolled, tore into scribble on a sculpted flank (Cadillac and Corvette, 2026-12-26)
+        bolt = kind == "lightning"; pull = np.array([.36 if bolt else 1, 1, 1], np.float32); q = np.stack([x, y, p[:, 2]], -1).astype(np.float32)
+        if bolt: saw = lambda t: np.abs(t % 1 - .5) * 4 - 1; q = q + np.stack([x * 0, .009 * saw(x / .075 + 3 * z), .012 * saw(x / .062 + 4 * y) + .005 * saw(x / .023)], -1).astype(np.float32)
+        else: q = q + .011 * np.stack([A.noise(q, (28, 28, 28), 60 + i)[0] for i in range(3)], 1)
+        q = q * pull; some = q[np.random.default_rng(5).choice(len(q), min(len(q), 5000), replace=False)]; near = cKDTree(some).query_ball_point(some, .05 if bolt else .058); free = np.ones(len(some), bool); s = []
+        for j in range(len(some)):
+            if free[j]: s.append(some[j]); free[near[j]] = False
+        s = np.array(s); d, i = cKDTree(s).query(q, k=2, workers=2); n_ = s[i[:, 0]] - s[i[:, 1]]; wall = (d[:, 1] ** 2 - d[:, 0] ** 2) / (2 * np.linalg.norm(n_ * pull, axis=1))
+        a, b = np.sort(i, 1).T.astype(np.int64); dice = ((a * 73856093 ^ b * 19349663) * 2654435761 % 1000003) / 1000003; fat = np.clip((.0026 if bolt else .0032) * (1 + (.8 if bolt else .55) * A.noise(q / pull, (12, 12, 12), 64)[0]), .0008 if bolt else .0012, .007)
+        along = np.abs(n_[:, 0]) < .55 * np.linalg.norm(n_, axis=1); out[~H.part(sh, "mirrors") & (dice > np.where(along | (not bolt), .22, .8)) & (wall < fat)] = 0; return out
+    if kind == "honeycomb":         # a net of hexagons on the unrolled body, its lines growing towards the tail
+        size = .042; v = np.abs(sh.iy - sh.c) * H.RES; v = np.where(sh.fin, z, v); r, c = np.sqrt(3) * size, size * 3; best = np.full((2, len(p)), np.inf)
+        for ox, ov in ((0, 0), (r / 2, c / 2)):
+            for sx in (0, 1, 2):
+                for sv in (0, 1):
+                    dx, dv = x - ox - (np.floor((x - ox) / r) + sx - .5 + .5) * r, v - ov - (np.floor((v - ov) / c) + sv) * c; e = np.maximum(np.abs(dx), np.abs(dx) * .5 + np.abs(dv) * np.sqrt(3) / 2)          # 0 in the middle, r/2 on the edge
+                    best = np.sort(np.vstack([best, e]), 0)[:2]
+        back = np.clip((front - x) / (front - p[:, 0].min()), 0, 1); out[~off & (np.abs(best[1] - best[0]) < .0032 + .0062 * back)] = 0; out[sh.fin & (np.abs(best[1] - best[0]) < .0094)] = 0; return out
     if kind == "chevrons":          # V's pointing forward, their arms running over the shoulders and down the sides
         v = np.abs(sh.iy - sh.c) * H.RES; s = front - x - .8 * v; at = .015; bands = []
         for i in range(6): w = (.085, .07, .056, .044, .032, .022)[i]; bands.append((at, at + w, i % n)); at += w + .045
@@ -106,8 +141,9 @@ def camo(p, colours, angular=False):
     return [[int(x) for x in np.clip(t, 0, 255)] for t in tones], out
 
 
-def draw(lb, pal, lines, items, X, islands, rest, log=print):
-    """Labels with the geometry in. A colour the rest of the brief does not mention is cleared first: any of it is klein's own try."""
+def draw(lb, pal, lines, items, X, islands, rest, log=print, clear=None):
+    """Labels with the geometry in. A colour the rest of the brief does not mention is cleared first: any of it is klein's own try.
+    clear: texels a net or a bolt stays off, the race numbers."""
     sh = H.Sheet(X, islands); val = lb[sh.ok].copy(); pal = np.asarray(pal, np.uint8); lines = np.asarray(lines, bool); T = A.T
     def index(name):
         nonlocal pal, lines
@@ -129,6 +165,7 @@ def draw(lb, pal, lines, items, X, islands, rest, log=print):
             if k not in keep and k != base: val[val == k] = base; out[out == k] = base
         w = where(it["kind"], sh, len(ks), it); m = w >= 0
         if it["kind"] == "split": m &= np.isin(val, ks + [base])                                 # other named colours stay on top
+        if clear is not None and it["kind"] in ("veins", "honeycomb", "lightning", "lines"): m &= ~clear[sh.ok]
         val[m] = np.asarray(ks)[w[m]]; log(f"{it['kind']}: {' and '.join(it['colours'])}, {m.mean():.0%} of the body")
-        if it["kind"] in ("triangles", "slash", "tiger") or it["kind"] == "split" and len(ks) > 2: drawn |= set(ks)          # long bands are better smoothed over the panel joints, small shapes would melt
+        if it["kind"] in ("triangles", "slash", "tiger", "veins", "honeycomb", "lightning", "lines") or it["kind"] == "split" and len(ks) > 2: drawn |= set(ks)          # long bands are better smoothed over the panel joints, small shapes would melt
     out[sh.ok] = val; return out, pal, lines, sorted(drawn)

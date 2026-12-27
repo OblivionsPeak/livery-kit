@@ -25,7 +25,7 @@ Then it puts the paint on your car, or hands you the two files for Trading Paint
 No special Windows or NVIDIA settings are needed. Taking screenshots of a new car needs an unobstructed iRacing window; see
 [Adding a car](docs/adding-a-car.md).
 
-A livery takes one to three minutes on the test PC, the longer end when Forge revises its first try.
+A livery takes one to three minutes on the test PC, the longer end when Forge revises its first try. One made only of a body colour, shapes and fades takes about 20 seconds.
 
 ## Install
 
@@ -104,6 +104,8 @@ Things a brief understands:
 
 - **Colours** by name, main colour first. "gold trim", "orange accents".
 - **Artwork**: "a roaring tiger on each side", "a shark".
+- **Shapes and patterns**: "two cream stripes along the sides", "a navy stripe down the middle", chevrons, a two-tone split, tiger stripes, camouflage,
+  honeycomb, veins, lightning. "A gold pattern over the top" leaves the choice to Forge.
 - **Finishes**: gloss, satin, matte, metallic, chrome.
 - **Fades and textures**: "black fading into purple", carbon, contour lines, speed streaks, "worn".
 - **Layout**: "layout 7" picks one of the template's own patterns; "plain" uses none.
@@ -114,7 +116,8 @@ Things a brief understands:
 
 - Without the better animals step above it cannot tell whether an animal looks right. It redraws artwork that is too dark or too small, but a hornet may still look like a beetle. Click the car, then **Side artwork > Draw again**.
 - Artwork that crosses a panel gap can be a little out of line there.
-- The race number is drawn by iRacing. Forge keeps artwork away from it and checks that it can be read, but look at it in the sim.
+- The race number is drawn by iRacing. Forge keeps artwork away from it and checks that it can be read, but look at it in the sim. On a yellow or striped car it can be hard to read.
+- Lightning and veins cover the whole car, even when the brief says "down the sides".
 - No sponsor logos. Add those in your paint program: the finished sheet is `liveries/<car>/<name>/out/car.tga`.
 
 ## Updates

@@ -10,7 +10,10 @@ FILE, SOFT = "patterns.npz", "patterns_soft.npz"
 PLAIN = re.compile(r"\b(?:plain|solid|clean|simple|minimal|no layout)\b", re.I)
 NUMBER = re.compile(r",?\s*\b(?:with |in |on )?(?:template )?layout (\d+)\b", re.I)
 # all a brief may still say once colours, parts, art and artwork are out of it; anything else describes a layout of its own
-FREE = re.compile(r"\b(?:solid|body|bodywork|car|base|paint|livery|scheme|colou?rs?|racing|race|team|accents?|details?|trim|highlights?|metallic|matte|satin|gloss|glossy|chrome|pearl|bright|dark|light|deep|bold|sharp|modern|with|and|in|an?|the|of|on)\b", re.I)
+FREE = re.compile(r"\b(?:solid|(?:over|across) the (?:whole|entire) (?:body|car)|body|bodywork|car|base|paint|livery|scheme|colou?rs?|racing|race|team|accents?|details?|trim|highlights?|metallic|matte|satin|gloss|glossy|chrome|pearl|bright|dark|light|deep|bold|sharp|modern|with|and|in|an?|the|of|on)\b", re.I)
+
+# how people talk when they type a brief: "I want a white car" describes no layout (Dallara, 2026-12-26)
+TALK = re.compile(r"^\s*(?:(?:hi|hey|please|can|could|you|i|we|would|like|want|need|give|make|create|design|build|paint|me|us|it)\b[ ,']*)+|\b(?:please|thanks|thank you|cool|nice|great|awesome|big|large|huge|some|something|that has|has)\b", re.I)
 
 
 def extract(psd, log=print, soft=None):
@@ -100,9 +103,27 @@ def areas(a, islands, X):
 def wanted(brief, words, shapes):
     """Does this brief leave the layout open? words: the brief without geometry and artwork."""
     if NUMBER.search(brief): return True
+    words = TALK.sub(" ", words)
     if PLAIN.search(brief) or any(s["kind"] != "camo" for s in shapes): return False
     rest = re.sub(A._C, " ", H.named(A.plan(words)[0])[1], flags=re.I); free = not re.sub(r"[^a-z]", "", FREE.sub(" ", rest.lower()))
     return free and (not shapes or bool(re.search(r"\b(?:accents?|details?|trim|highlights?)\b", words, re.I)))          # camo all over is a layout
+
+
+def flat(words, shapes):
+    """Is one body colour all that's left once our own shapes, parts and artwork are out of the brief? Then the car starts in it: klein, asked to paint
+    the rest, put blots under the stripes (Caterham and Porsche, 2026-12-26), and a layout cuts a fade into panels (Temerario). The colour's name, or None."""
+    rest = re.sub(r"\b(gunmetal|slate|charcoal|anthracite|graphite|titanium|silver) gr[ae]y\b", r"\1", TALK.sub(" ", H.named(A.plan(words)[0])[1]), flags=re.I); own = list(dict.fromkeys(c.lower() for c in re.findall(A._C, rest, re.I)))
+    if not shapes and not any(i["kind"] == "fade" for i in A.plan(words)[1]) or len(own) > 1 or re.sub(r"[^a-z]", "", FREE.sub(" ", PLAIN.sub(" ", re.sub(A._C, " ", rest, flags=re.I))).lower()): return None
+    return own[0] if own else "white"
+
+
+def near(c, name=""):
+    """The close shade for a body's second area. A lighter one made a dark purple car bright, a much darker one a yellow car mustard (2026-12-26)."""
+    x = A.T.lab(np.array([[c]], np.uint8))[0, 0].astype(np.float32); strong = np.hypot(x[1], x[2]) >= 45
+    if re.search(r"\b(?:dark|deep|midnight)\b", name) and x[0] > 16: x[0] *= .62; x[1:] *= .75
+    elif x[0] > 72 and strong: x[0] -= 6
+    else: return A.quiet(c)
+    return [int(v) for v in (A.cv2.cvtColor(x[None, None], A.cv2.COLOR_LAB2RGB)[0, 0].clip(0, 1) * 255).round()]
 
 
 def colours(words, subjects):
@@ -111,10 +132,11 @@ def colours(words, subjects):
     parts, rest = H.named(A.plan(words)[0]); own = list(dict.fromkeys(c.lower() for c in re.findall(A._C, rest, re.I)))
     if not own: own = ["white"]
     more = [c for c in dict.fromkeys([p[0] for p in parts] + [c.lower() for s in subjects for c in re.findall(A._C, s, re.I)]) if c not in own]
-    body = A.rgb(own[0]); shade = A.quiet(body); extra = [A.rgb(c) for c in (own[1:] + more[:1])[:2]] if len(own) > 1 else [A.rgb(c) for c in more[:1]]
+    body = A.rgb(own[0]); shade = near(body, own[0]); extra = [A.rgb(c) for c in (own[1:] + more[:1])[:2]] if len(own) > 1 else [A.rgb(c) for c in more[:1]]
     if len(extra) == 2: return [body, *extra]
     if len(extra) == 1: return [body, shade, extra[0]]
-    return [body, shade, A.quiet(shade)]
+    far = next((i["to"] for i in A.plan(words)[1] if i["kind"] == "fade"), None)          # yellow into black: black is a colour of this car
+    return [body, shade, A.rgb(far) if far else near(shade, own[0])]
 
 
 def rank(p, islands, X, brief, figure, grade=None):

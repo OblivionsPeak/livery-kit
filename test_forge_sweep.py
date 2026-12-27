@@ -48,6 +48,14 @@ class Palette(unittest.TestCase):
         tex = np.full((T.N, T.N, 3), (17, 42, 71), np.uint8); tex[:200, :50] = (217, 76, 0)
         self.assertLess(T.agreement({"v": img}, view, T.palette({"v": img}, view)[0], tex)["v"], .985)
 
+    def test_a_shade_put_right_on_purpose_is_no_drift(self):
+        from kit.forge import transfer as T, views as V
+        tex = np.zeros((V.N, V.N, 3), np.uint8); tex[:] = (70, 20, 70); tex[:, 1000:] = (215, 184, 24); ys, xs = np.mgrid[:200, :300]; uv = np.dstack([850 + xs, 900 + ys]).astype(np.float32)
+        view = {"v": {"uv": uv, "mask": np.ones((200, 300), bool), "verified": np.ones((200, 300), bool), "shade": np.ones((200, 300), np.float32), "grey": np.zeros((200, 300, 3), np.uint8)}}; img = V.render(view["v"], tex)
+        now = tex.copy(); now[:, :1000] = (55, 20, 114); pal = np.array([[55, 20, 114], [215, 184, 24]], np.uint8); self.assertLess(T.agreement({"v": img}, view, pal, now)["v"], .6)
+        pairs = [[[70, 20, 70], [55, 20, 114]], [[215, 184, 24]] * 2]; self.assertGreater(T.agreement({"v": img}, view, pal, now, drawn=pairs)["v"], .95)
+        now[:] = (55, 20, 114); self.assertLess(T.agreement({"v": img}, view, pal, now, drawn=pairs)["v"], .6)
+
 
 class Twins(unittest.TestCase):
     def test_reflected_twin_found_and_rotated_copy_refused(self):

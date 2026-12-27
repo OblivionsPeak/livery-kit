@@ -10,7 +10,8 @@ RES = .0007                                                       # car lengths 
 CAMO = re.compile(r"camo\w*|splatter|marbl\w*|flames?|organic|brush ?strokes?|grunge|leopard|tiger|zebra|scales?|geometric|triangles?|chevrons?", re.I)
 CURVY = re.compile(r"swoosh\w*|swirl\w*|curv\w*|wav(?:e|es|y)|flowing", re.I)
 PARTS = {"mirrors": r"(?:wing |door |side )?mirrors?", "endplates": r"(?:rear )?(?:wing )?end ?plates?", "sills": r"(?:lower |side )*(?:sills?|skirts?|rockers?)",
-         "nose tip": r"nose tip|tip of the nose", "roof": r"roof", "wing": r"rear wing"}
+         "nose tip": r"nose tip|tip of the nose", "roof": r"roof", "wing": r"rear wing",
+         "fenders": r"(?:front |rear )?(?:cycle |wheel )?(?:wings|fenders|mudguards|arches)"}
 
 
 def facing(X, islands, edge=5):
@@ -53,6 +54,12 @@ def part(sheet, name):
     if name == "sills": return (p[:, 2] < np.percentile(p[:, 2], 1) + .035) & (n[:, 1] > .3) & (y > .7 * W) & (p[:, 0] > rear + .2) & (p[:, 0] < front - .2)
     if name == "nose tip": return (p[:, 0] > front - .075) & (y < .3 * W)
     if name == "roof": return (y < .45 * W) & (n[:, 2] > .6) & (p[:, 2] > np.percentile(p[:, 2], 85)) & (np.abs(p[:, 0]) < .2)
+    if name == "fenders":          # a Caterham's, that stand clear of a narrow body
+        out = np.zeros(len(p), bool)
+        for i in np.unique(sheet.isl):
+            m = sheet.isl == i; q = p[m]
+            if np.percentile(y[m], 5) > .5 * W and np.median(y[m]) > .7 * W and np.ptp(np.percentile(q[:, 0], (3, 97))) < .32 and np.ptp(np.percentile(y[m], (3, 97))) > .2 * W: out[m] = True
+        return out if (y[~out] < .76 * W).mean() > .9 else np.zeros(len(p), bool)
     out = np.zeros(len(p), bool); order = np.argsort(sheet.isl, kind="stable"); ids, st = np.unique(sheet.isl[order], return_index=True)
     for i, idx in zip(ids, np.split(order, st[1:])):
         q = p[idx]; m = np.median(q, 0); e = np.percentile(q, 95, 0) - np.percentile(q, 5, 0); ny, nz = np.median(n[idx][:, 1]), np.median(n[idx][:, 2])
@@ -125,6 +132,7 @@ def paint_parts(lb, pal, lines, X, islands, brief, log=print, sh=None):
     sh = sh or Sheet(X, islands); lb = lb.copy()
     for c, name in hits:
         m = part(sh, name)
+        if name == "fenders" and not m.any(): m = part(sh, "wing")          # "white wings" on a car whose fenders are bodywork
         if not m.any(): log(f"{name}: not found on this car"); continue
         d = np.sqrt((((T.lab(np.asarray(pal, np.uint8)[None])[0] - T.lab(np.array([[A.rgb(c)]], np.uint8))[0, 0]) * T.W) ** 2).sum(-1)) + tinted(pal, A.rgb(c)); j = int(d.argmin())
         if d[j] > 38: pal = np.vstack([pal, A.rgb(c)]).astype(np.uint8); lines = np.append(lines, False); j = len(pal) - 1

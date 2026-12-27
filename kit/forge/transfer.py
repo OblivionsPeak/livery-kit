@@ -325,16 +325,18 @@ def smooth_masks(lb, K, islands, up=2, sigma=1.4):
     return [(win == k) for k in range(K)]
 
 
-def agreement(tiles, views, pal, paint, off=25.0):
+def agreement(tiles, views, pal, paint, off=25.0, drawn=None):
     """How much of each concept view the built paint reproduces: share of reliable car pixels whose nearest palette
     colour in the concept equals the one in the calibrated render of the paint. {view: 0..1}. A concept colour further than `off` from every
-    palette colour is a miss: a livery that lost its grey camo scored 98% (Night Watch, 2026-12-23)."""
-    P = lab(pal[None])[0]; out = {}
-    dist = lambda img, v: np.sqrt((((lab(albedo(img, views[v]))[..., None, :] - P) * W) ** 2).sum(-1))
+    palette colour is a miss: a livery that lost its grey camo scored 98% (Night Watch, 2026-12-23).
+    drawn: [colour in the pictures, colour it was put right to] pairs. Without them a purple moved to the named shade read as 4% (Valkyrie, 2026-12-26)."""
+    P = lab(pal[None])[0]; out = {}; Q = P if not drawn else lab(np.array([[a for a, _ in drawn]], np.uint8))[0]
+    to = np.arange(len(P)) if not drawn else (((lab(np.array([[b for _, b in drawn]], np.uint8))[0][:, None] - P) * W) ** 2).sum(-1).argmin(1)
+    dist = lambda img, v, P=P: np.sqrt((((lab(albedo(img, views[v]))[..., None, :] - P) * W) ** 2).sum(-1))
     for v, t in tiles.items():
         m = views[v]["verified"] & (views[v]["shade"] > .5)
         r = V.render(views[v], paint)
-        d = dist(t, v); out[v] = float(((d.argmin(-1) == dist(r, v).argmin(-1)) & (d.min(-1) < off))[m].mean()) if m.any() else 0.0
+        d = dist(t, v, Q); out[v] = float(((to[d.argmin(-1)] == dist(r, v).argmin(-1)) & (d.min(-1) < off))[m].mean()) if m.any() else 0.0
     return out
 
 

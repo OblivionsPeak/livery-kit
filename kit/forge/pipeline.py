@@ -103,6 +103,9 @@ def layouts(car, P, brief, seeds, view, log=print, faults=(), logos=None):
     from . import layout as Y, logos as G
     from .space import xyz
     words, subjects = F.plan(W.plan(brief)[0]); words, shapes_ = Q.plan(words); pats = Y.load(car)
+    if name := Y.flat(words, shapes_):          # nothing in it for klein
+        f = P / f"hero_{seeds[0]}.png"; Image.fromarray(V.render(view, np.full((V.N, V.N, 3), A.rgb(name), np.uint8))).save(f); b = json.loads((P / "brief.json").read_text(encoding="utf-8")); b.update(layouts={f.name: -1}, flat=A.rgb(name))
+        (P / "brief.json").write_text(json.dumps(b, indent=1), encoding="utf-8"); log(f"{name} body, everything else drawn by Forge itself"); return [f]
     if pats is None or not Y.wanted(brief, words, shapes_): return []
     islands = np.load(V.R / f"cars/{car}/islands.npz")["islands"]; X = xyz(car, islands, log); cols = Y.colours(words, subjects); m = Y.NUMBER.search(brief); vs = {k: V.load(car, k) for k in V.order(car)}
     if m and int(m[1]) >= len(pats): raise ValueError(f"there is no layout {m[1]} for this car: 0 to {len(pats) - 1}")
@@ -130,6 +133,11 @@ def grades(car, pats, islands, X, cols, lone, sheets, marks=()):
     return out
 
 
+def alone(L):
+    """Did Forge draw this one without klein?"""
+    f = L / "forge/state.json"; return f.is_file() and json.loads(f.read_text(encoding="utf-8")).get("layout") == -1
+
+
 def auto(car, livery, brief, log=print, seeds=(1, 2), logos=None):
     """Brief -> finished paint with nobody watching: one try, judged, and at most one revision. The better of the two is what comes back."""
     from . import judge as J, logos as G
@@ -139,7 +147,7 @@ def auto(car, livery, brief, log=print, seeds=(1, 2), logos=None):
         f = L / "art/forge_figure0.png"; m = J.measure(car, np.asarray(Image.open(L / "out/car.tga").convert("RGB")), np.asarray(Image.open(f).convert("RGBA")) if f.is_file() else None, any(map(F.whole, F.plan(brief)[1])), G.placed(logos, L) if logos else ())
         m["faults"] += [r["kind"] for r in json.loads((L / "forge/inspect.json").read_text(encoding="utf-8")) if r["kind"] == "artwork missing"]; m["grade"] = J.grade(m); (L / "forge/judge.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
         log(f"judged {name}: {m['grade']:.2f}, " + ("; ".join(m["faults"]) or "nothing wrong") + (f" ({', '.join(m['hard'])})" if m.get("hard") else "")); tries.append((m["grade"] - .1 * n, -n, L, m["faults"]))          # a revision has to be clearly better
-        if not m["faults"]: break
+        if not m["faults"] or alone(L) and not (F.plan(brief)[1] and any("artwork" in f for f in m["faults"])): break          # drawn by code alone, a second try is the same car
     return max(tries)[2]
 
 
@@ -303,6 +311,13 @@ def build(car, livery, grid_png, log=print, fill_missing=False, reuse_complete=F
     return L
 
 
+def numbers(car, islands, log=print):
+    """Where the sim draws the race numbers, with a little room: nets and bolts stay off."""
+    from .judge import boxes
+    from .space import xyz
+    b = boxes(car, islands, xyz(car, islands, log)); return cv2.dilate(np.logical_or.reduce(b).astype(np.uint8), np.ones((17, 17), np.uint8)) > 0 if b else None
+
+
 def build_sweep(car, L, P, hero_png, brief, logos=None, log=print):
     """Paint from a single full-size concept picture, view by view (sweep.py)."""
     from .sweep import sweep
@@ -312,29 +327,30 @@ def build_sweep(car, L, P, hero_png, brief, logos=None, log=print):
         from . import layout as Y
         from .space import xyz
         views = {k: V.load(car, k) for k in V.order(car)}; structure = {k: 1.0 for k in views}
-        lb, pal = Y.sheet(Y.load(car)[at], islands, xyz(car, islands, log), Y.colours(Y.NUMBER.sub("", words), figures), views, car, Y.lone(Y.NUMBER.sub("", words))); lines = np.zeros(len(pal), bool); log(f"layout {at} from the car's template")
+        lb, pal = Y.sheet(Y.load(car)[at], islands, xyz(car, islands, log), Y.colours(Y.NUMBER.sub("", words), figures), views, car, Y.lone(Y.NUMBER.sub("", words))) if at >= 0 else (np.where(islands > 0, 0, -1), np.array([brief["flat"]], np.uint8)); lines = np.zeros(len(pal), bool); at >= 0 and log(f"layout {at} from the car's template")
         tiles = {k: V.render(v, pal[np.maximum(lb, 0)]) for k, v in views.items()}; share = [float((lb == k).sum()) / max((lb >= 0).sum(), 1) for k in range(len(pal))]
     else: lb, pal, share, lines, tiles, views, structure = sweep(car, hero_png, A.plan(words)[0], P, islands, log=log)
     for old in [*P.glob("undo_*"), *P.glob("tile_*.png")]: old.unlink()          # touch-ups belong to the paint they were made on
     from . import shapes
     from .space import xyz
-    raw = (lb,); exact = []
+    raw = (lb,); exact = []; drawn = None
     if at is not None: lb, pal, lines = shapes.paint_parts(lb, pal, lines, xyz(car, islands, log), islands, words, log); exact = list(range(len(pal)))
     else:
-        lb, pal, lines = shapes.snap(lb, pal, lines, full, A.plan(words)[1], share, log); raw = (lb, pal, lines, share)
+        was = pal; lb, pal, lines = shapes.snap(lb, pal, lines, full, A.plan(words)[1], share, log)
+        drawn = [[[int(c) for c in p], [int(c) for c in pal[np.bincount(lb[raw[0] == k]).argmax()]]] for k, p in enumerate(was) if (raw[0] == k).any()]; raw = (lb, pal, lines, share)
         try: lb, pal, lines = shapes.clean(lb, pal, lines, xyz(car, islands, log), islands, words, log)
         except (RuntimeError, ValueError, cv2.error, np.linalg.LinAlgError) as e: lb, pal, lines, _ = raw; log(f"shapes left as klein drew them ({e})")
     if shapes_:
-        lb, pal, lines, more = Q.draw(lb, pal, lines, shapes_, xyz(car, islands, log), islands, words, log); exact = sorted({*exact, *more})
+        lb, pal, lines, more = Q.draw(lb, pal, lines, shapes_, xyz(car, islands, log), islands, words, log, numbers(car, islands, log)); exact = sorted({*exact, *more})
         lb, pal, lines = shapes.paint_parts(lb, pal, lines, xyz(car, islands, log), islands, words, log)
     share = [float((lb == k).sum()) / max((lb >= 0).sum(), 1) for k in range(len(pal))]
     np.save(P / "labels.npy", lb.astype(np.int8)); np.save(P / "undo_000.npy", raw[0].astype(np.int8))      # "undo" goes back to klein's own edges
     for i, t in enumerate(tiles.values()): Image.fromarray(t).save(P / f"tile_{i}.png")
     st = {"hero": str(hero_png), "brief": brief, "logos": logos, "views": list(tiles), "palette": np.asarray(pal).tolist(),
-          "share": [float(x) for x in share], "lines": [bool(x) for x in lines], "structure": structure, "worn": worn, "exact": exact, "layout": at,
+          "share": [float(x) for x in share], "lines": [bool(x) for x in lines], "structure": structure, "worn": worn, "exact": exact, "layout": at, "drawn": drawn,
           "art": A.settle(A.plan(words)[1], pal, 0 if at is not None else int(np.bincount(lb[lb >= 0]).argmax())),
           "figures": (brief.get("figures") if at is not None else None) or [{"subject": s, "seed": 1, "on": [[int(c) for c in x] for x in pal[np.argsort(share)[::-1][:2]]]} for s in figures]}
-    if at is not None and np.array_equal(pal[1], A.quiet(pal[0])):          # the close shade ends in the same colour as the body
+    if at is not None and len(pal) > 1 and np.array_equal(pal[1], A.quiet(pal[0])):          # the close shade ends in the same colour as the body
         st["art"] += [{**a, "colour": 1} for a in st["art"] if a["kind"] == "fade" and a["colour"] == 0]
     if figures and not shapes_ and not st["art"] and A.bare(words, brief.get("brief", "")):
         k = 0 if at is not None else int(np.bincount(lb[lb >= 0]).argmax()); st["art"] = [{"colour": k, "kind": "topo", "to": A.quiet(pal[k]), "quiet": True}]; log("nothing on the body beside the artwork: quiet contour lines added")
@@ -373,7 +389,7 @@ def finish(car, L, lb, st, tiles, views, log=print):
         lb = np.where(rim & (lb >= 0), body, lb)
     said = A.plan(F.plan(W.plan(st["brief"].get("brief", ""))[0])[0])[0]          # "metallic gold contour lines" is not about a palette colour
     write_recipe(car, L, lb, pal, st["share"], islands, st["hero"], {**st["brief"], "finish_words": said}, np.array(st["lines"], bool), {int(k): v for k, v in st.get("finish", {}).items()}, st.get("exact", ()))
-    if st.get("layout") is not None:
+    if (st.get("layout") if st.get("layout") is not None else -1) >= 0:
         from . import layout as Y
         from .space import xyz
         f = L / "recipe.json"; rec = json.loads(f.read_text(encoding="utf-8")); e = Y.edges(car, st["layout"], Y.load(car)[st["layout"]], lb, islands, xyz(car, islands, log), [rec["materials"][f"c{k}"]["colour"] for k in range(len(pal))])
@@ -414,7 +430,7 @@ def finish(car, L, lb, st, tiles, views, log=print):
         G.apply(L, st["logos"], lb, pal, rgb=G.beneath(L, json.loads((L / "recipe.json").read_text(encoding="utf-8")), lb, pal), log=log)
     Build(V.R, L, log=lambda *a: None).run()
     # klein's pictures hold flat colours: art inside a colour is no mismatch
-    ag = T.agreement(tiles, views, pal, np.asarray(Image.open(L / ("out/layer_01_base.png" if st.get("art") or st.get("figures") or st.get("worn") else "out/car.tga")).convert("RGB")))
+    ag = T.agreement(tiles, views, pal, np.asarray(Image.open(L / ("out/layer_01_base.png" if st.get("art") or st.get("figures") or st.get("worn") else "out/car.tga")).convert("RGB")), drawn=st.get("drawn"))
     log("paint matches concept: " + ", ".join(f"{v} {a:.0%}" for v, a in ag.items()) + f"  (mean {np.mean(list(ag.values())):.0%})")
     report += [{"kind": "view drifts from concept", "view": v, "match": round(a, 3), "left": True} for v, a in ag.items() if a < .85]
     (P / "inspect.json").write_text(json.dumps(report, indent=1, default=float), encoding="utf-8")

@@ -44,6 +44,25 @@ class Layouts(unittest.TestCase):
         for b in ("bronze and black tiger stripes over the whole car", "white body with red stripes on the rear", "plain white body, red mirrors", "gloss white body with bold red and black angular shards bursting from the front wheel arches",
                   "olive, tan and dark brown camouflage, an eagle head on each side, orange mirrors", "white body with a black lower half"): self.assertFalse(asks(b), b)
 
+    def test_talk_around_a_brief_is_not_a_layout(self):
+        self.assertTrue(asks("I want a white car with a big red dragon on each side and red mirrors")); self.assertFalse(asks("a simple white livery")); self.assertFalse(asks("white over black"))
+
+    def test_a_car_we_can_draw_alone_starts_in_its_body_colour(self):
+        def flat(b): w, _ = F.plan(b); w, s = Q.plan(w); return Y.flat(w, s), [i["kind"] for i in s]
+        said = "Give me a simple livery with dark purple base and gold pattern laid over the top."          # the user's own words: klein's veins fell apart (Valkyrie, 2026-12-26)
+        self.assertEqual(flat(said)[0], "dark purple"); self.assertIn(flat(said)[1][0], ("veins", "honeycomb"))
+        for b, c, k in (("Make it black with electric blue lightning bolts down the sides", "black", "lightning"), ("dark green car with two cream stripes along the sides and cream mirrors", "dark green", "lines"),
+                        ("matte grey body with a lime green honeycomb pattern", "matte grey", "honeycomb"), ("cream body with a navy blue stripe down the middle and navy blue wings", "cream", "centre"),
+                        ("gunmetal grey body with a wide lime green stripe down the centre", "gunmetal", "centre"), ("navy blue body with a broad white slash along the sides, red mirrors", "navy blue", "slash"),
+                        ("I want a red car with a cool white pattern all over it please", "red", None)):
+            got = flat(b); self.assertEqual(got[0], c, b); self.assertEqual(len(got[1]), 1, b); k and self.assertEqual(got[1], [k], b)
+        for b, c in (("yellow body fading into black, a scorpion on each side", "yellow"), ("red to black fade", "red"), ("deep purple fading into pink over the whole body, white wing endplates", "deep purple")): self.assertEqual(flat(b), (c, []), b)
+        for b in ("blue body fading into white with gold accents", "white body with red stripes on the rear", "navy blue body with orange and white accents", "black body, red roof scoop, gold veins", "white body with blue and red accents and a gold lightning bolt", "white body with a red pattern of koi fish"): self.assertIsNone(flat(b)[0], b)
+
+    def test_a_dark_body_stays_dark_and_a_yellow_one_yellow(self):
+        L = lambda c: float(A.T.lab(np.array([[c]], np.uint8))[0, 0, 0]); c = Y.colours("dark purple body with gold accents", []); self.assertLess(L(c[1]), L(c[0])); self.assertEqual(c[2], A.rgb("gold"))
+        c = Y.colours("yellow body fading into black", []); self.assertLess(L(c[0]) - L(c[1]), 9); self.assertEqual(c[2], A.rgb("black"))
+
     def test_colours_come_from_the_brief(self):
         self.assertEqual(Y.colours("navy blue body with orange and white accents", []), [A.rgb("navy blue"), A.rgb("orange"), A.rgb("white")])
         c = Y.colours("forest green body, gold mirrors", ["gold stag head"]); self.assertEqual((c[0], c[2]), (A.rgb("forest green"), A.rgb("gold"))); self.assertEqual(c[1], A.quiet(c[0]))
