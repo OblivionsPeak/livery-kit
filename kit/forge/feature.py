@@ -45,6 +45,27 @@ REARING = r"\bcobras?\b"          # its hood spreads below the head: drawn as a 
 def whole(subject): return bool(re.search(f"{WHOLE}|{REARING}", subject, re.I))
 
 
+# asked for big, or on the move: the whole animal along the side. A head alone was never "big" or "charging" (user, 2026-12-30)
+BEAST = r"\b(?:tiger|lion|lioness|panther|leopard|cheetah|jaguar|cougar|lynx|wolf|fox|bear|stag|deer|elk|moose|bull|bison|buffalo|ram|goat|horse|stallion|mustang|boar|rhino|rhinoceros|elephant|gorilla|dragon|griffin|crocodile|alligator)s?\b"
+MOVING = r"\b(?:charging|running|galloping|leaping|pouncing|sprinting|racing|stampeding|prowling|full[- ]body|whole)\b"
+RUNS = ("the whole animal in side view charging at full speed to the left, big head lowered at the far left, long low body stretched out behind it to the right, more than twice as wide as tall, "
+        "floating in empty air with nothing under it, no ground, no dust, true to life anatomy, brightly lit in its own colours, bold simple shapes, clear space around it. ")
+TALL = .10          # car lengths of flank between the wheels: GT cars have .126 to .182, prototypes .057 to .075. There a whole dragon was a small lizard, a head reads better (2026-12-30)
+
+
+def running(run, subject):
+    """The pose for a whole animal, or None. A colour in its name is said again: a red dragon came out brown (2026-12-30)."""
+    from .art import NAMES
+    c = next((w for w in re.findall("[a-z]+", subject.lower()) if w in NAMES), None); t = RUNS if run else None
+    return t.replace("in its own colours", f"in clear {c} from head to tail, with light {c} highlights and dark {c} shadows") if t and c else t
+
+
+def big(brief):
+    """Does the brief want its animal large or in motion? "a big tiger head" is still a head."""
+    m = WANT.search(brief) or BARE.search(brief) or ANY.search(brief)
+    return bool(m and re.search(BEAST, m["a"], re.I) and not re.search(r"\b(?:head|skull|face|portrait)\b", m["a"], re.I) and re.search(rf"\b(?:large|big|huge|giant)\b|{MOVING}", m[0], re.I))
+
+
 # what a redraw is told about the drawing before it: the same words gave the same black hornet again (2026-12-24)
 FIX = {"drawing too dark to read": "Painted mostly in bright saturated colours and light tones, solid black only in thin outlines. ",
        "artwork too small": "The figure is long and low, about twice as wide as tall, stretched forward to the left with everything behind the face streaming back to the right. "}
@@ -97,14 +118,14 @@ def cutout(im, back):
     ys, xs = np.nonzero(fg); return Image.fromarray(np.dstack([rgb, (alpha * 255).astype(np.uint8)])).crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
 
 
-def versions(subject, pal, back, seed, faults=(), log=print, rounds=2):
+def versions(subject, pal, back, seed, faults=(), log=print, rounds=2, run=False):
     """The best of three drawings. More tries of the same words repeat the same mistake, so a whole creature gets three poses. If the best still
     isn't recognised, one more round. Without a vision model (pick.py): the first drawing."""
     from . import pick
     from .comfy import Comfy
     judge = pick.ready(); top = None
     for n in range(rounds if judge else 1):
-        ask = [(prompt(subject, pal, back, faults, p), seed + 100 * n) for p in (STRIKES if re.search(REARING, subject, re.I) else POSES)] if whole(subject) else [(prompt(subject, pal, back, faults), seed + 100 * n + 10 * k) for k in range(3)]
+        ask = [(prompt(subject, pal, back, faults, p), seed + 100 * n) for p in (STRIKES if re.search(REARING, subject, re.I) else POSES)] if whole(subject) and not run else [(prompt(subject, pal, back, faults, running(run, subject)), seed + 100 * n + 10 * k) for k in range(3)]
         log(f"drawing the artwork: {subject}" + (f", {len(ask)} versions" if judge else ""))
         with Comfy(log) as c: ims = [c.edit(t, [], s, width=1600, init=Image.new("RGB", (1600, 832), "white")) for t, s in ask[:None if judge else 1]]
         ims = ([top] if top else []) + ims
@@ -124,12 +145,12 @@ def versions(subject, pal, back, seed, faults=(), log=print, rounds=2):
     return top
 
 
-def draw(subject, pal, P, seed=1, log=print, faults=()):
-    """Cut-out artwork file for a subject (cached by what was asked)."""
+def draw(subject, pal, P, seed=1, log=print, faults=(), run=False):
+    """Cut-out artwork file for a subject (cached by what was asked). run: a whole animal along the side."""
     P_, far = T.lab(np.asarray(pal, np.uint8)[None])[0], {}
     for b, c in BACK.items(): far[b] = np.linalg.norm(P_ - T.lab(np.array([[c]], np.uint8))[0, 0], axis=1).min()
-    back = max(("green", "magenta"), key=far.get); text = prompt(subject, pal, back, faults); f = P / f"feature_{hashlib.md5(f'{text}|{seed}'.encode()).hexdigest()[:12]}.png"
-    if not f.is_file() and not f.with_suffix(".raw.png").is_file(): versions(subject, pal, back, seed, faults, log).save(f.with_suffix(".raw.png"))
+    back = max(("green", "magenta"), key=far.get); text = prompt(subject, pal, back, faults, running(run, subject)); f = P / f"feature_{hashlib.md5(f'{text}|{seed}'.encode()).hexdigest()[:12]}.png"
+    if not f.is_file() and not f.with_suffix(".raw.png").is_file(): versions(subject, pal, back, seed, faults, log, run=run).save(f.with_suffix(".raw.png"))
     raw, cut = f.with_suffix(".raw.png"), f.with_suffix(".cut2.png")          # cut anew when the cutting changes, no redraw
     if raw.is_file():
         if not cut.is_file(): cutout(Image.open(raw), back).save(cut)
@@ -140,22 +161,46 @@ def draw(subject, pal, P, seed=1, log=print, faults=()):
 HOLE = -8          # a port right behind an octopus's eye looked like a second eye (Porsche in sim, 2026-12-23)
 
 
+LOW, FULL = .115, .13          # car lengths: a head lower than LOW is tried again up to FULL, as tall as the Corvette's wolf and tiger he races
+
+
+LONG = (.30, .62); FACE = .3          # a whole animal: car lengths to try, and how much of it is its head
+
+
+def stretch(im, room, trail, cell):
+    """spot() for a whole animal along the side: its head on clear bodywork, the rest may run over the door, a vent or the wheel arch.
+    A rear wheel took a rhino's belly and louvres a dragon's face with lower powers (2026-12-30)."""
+    al = im[..., 3] / 255; h, w = al.shape; front = np.arange(w) < FACE * w; best = (-1,); room = np.where(room > 0, room, np.minimum(room, -.5)).astype(np.float32); trail = trail.astype(np.float32)
+    for L in np.arange(*LONG, .01):
+        k = L / w; size = (int(L / cell), max(int(h * k / cell), 1))
+        if size[1] >= room.shape[0] or size[0] >= room.shape[1]: break
+        a, b = (cv2.resize((al * i).astype(np.float32), size, interpolation=cv2.INTER_AREA) for i in (front, ~front)); on, off = cv2.matchTemplate(room, a, cv2.TM_CCORR) / a.sum(), cv2.matchTemplate(trail, b, cv2.TM_CCORR) / b.sum()
+        m = np.clip(on, 0, 1) ** 4 * np.clip(off, 0, 1) ** 2 * L; y, x = np.unravel_index(m.argmax(), m.shape)
+        if m[y, x] > max(best[0], 0): best = (m[y, x], k, x * cell, y * cell, on[y, x])
+    return best[1:]
+
+
 def spot(im, room, cell, whole=False):
     """Where and how big: (car lengths per picture px, front end, top end). The figure, its head above all, must land on
     bodywork seen squarely (room: 0..1 per cell of the side view), not on glass, wheels or thin air; then bigger is better.
     whole: a creature with no neck to trail off; the rear wheel cut an octopus in half beside an empty flank (Porsche in sim, 2026-12-23)."""
-    al = im[..., 3] / 255; h, w = al.shape; best = (-1,)
-    head = np.where(whole | (np.arange(w) < .55 * w), 10.0, 1.0)[None] * al
+    al = im[..., 3] / 255; h, w = al.shape; col = np.arange(w)
     run = np.zeros(room.shape[1]); far = np.zeros(room.shape[1])          # the flank's height: the longest upright stretch of clear bodywork, per column
     for r in room > .3: run = (run + 1) * r; far = np.maximum(far, run)
     tall = np.clip(1.3 * np.percentile(far[far > 0], 85) * cell, .14, .18) if (far > 0).any() else .18          # a skull as tall as wide lost its crown and chin on the Cadillac (seen in sim 2026-12-23)
     room = np.where(room > 0, room, np.minimum(room, -1 if whole else -.5))          # off the flank costs: a bear's crown and a fox's ear folded over the shoulder and left scraps there (Cadillac in sim, 2026-12-23)
-    for L in np.arange((.8 if whole else .65) * min(.24, tall * w / h), .70, .01):          # smaller if it then fits better: a shark's nose ran onto the shoulder and bent up (Cadillac, 2026-12-23)
-        k = L / w; a = cv2.resize(head, (max(int(L / cell), 1), max(int(h * k / cell), 1)), interpolation=cv2.INTER_AREA)
-        if a.shape[0] >= room.shape[0] or a.shape[1] >= room.shape[1]: continue
-        m = np.maximum(cv2.matchTemplate(room.astype(np.float32), a.astype(np.float32), cv2.TM_CCORR) / a.sum(), 0); y, x = np.unravel_index(m.argmax(), m.shape); v = m[y, x] ** 4 * L
-        if v > best[0]: best = (v, k, x * cell, y * cell, m[y, x])
-    return best[1:]
+    def search(face, power, lo, hi, trail, clear=0.):
+        best = (-1,); head, tail = (np.where(whole | (col < face * w), 10., 0.)[None] * al).astype(np.float32), (np.where(whole | (col < face * w), 0., 1.)[None] * al).astype(np.float32)
+        for L in np.arange(lo, hi, .01):
+            k = L / w; size = (max(int(L / cell), 1), max(int(h * k / cell), 1)); a, b = (cv2.resize(i, size, interpolation=cv2.INTER_AREA) for i in (head, tail))
+            if a.shape[0] >= room.shape[0] or a.shape[1] >= room.shape[1]: continue
+            on = cv2.matchTemplate(room.astype(np.float32), a, cv2.TM_CCORR); m = np.maximum((on + cv2.matchTemplate(trail.astype(np.float32), b, cv2.TM_CCORR)) / (a.sum() + b.sum()), 0) * (on >= clear * a.sum()); y, x = np.unravel_index(m.argmax(), m.shape); v = m[y, x] ** power * L
+            if v > max(best[0], 0): best = (v, k, x * cell, y * cell, m[y, x])
+        return best[1:]
+    first = search(.55, 4, (.8 if whole else .65) * min(.24, tall * w / h), .70, room)          # smaller if it then fits better: a shark's nose ran onto the shoulder and bent up (Cadillac, 2026-12-23)
+    if whole or not first or first[0] * h >= LOW: return first
+    # a rhino with a long horn and long streaks came out low and small (Corvette, 2026-12-30): only the face needs clear bodywork, neck and streaks may run over a vent or off the flank
+    more = search(.45, 3, first[0] * w, FULL * w / h + .005, np.where(room <= HOLE, .3, room), .9); return more or first
 
 
 def outline(im, share=.022):
@@ -178,6 +223,12 @@ def ring(a, pal, base, more=()):
     far = np.minimum(np.abs(L(pal) - fig), np.abs(L(pal)[:, None] - body[None]).min(1)); j = int(far.argmax())
     from .art import etched
     return [int(x) for x in pal[j]] if far[j] >= 25 else etched(pal[base])
+
+
+def needed(rim, a, lb, pal):
+    """The rim of a whole animal, only over paint close to its own colour: between a dragon's spikes it was white blobs on black (user, 2026-12-30)."""
+    fig = np.median(T.lab(a[a[..., 3] > 200][None, ::7, :3].copy())[0], 0); close = np.linalg.norm(T.lab(np.asarray(pal, np.uint8)[None])[0] - fig, axis=1) < 30
+    return (rim == 2) | (rim == 1) & close[np.maximum(lb, 0)]
 
 
 def gaps(car, X, few=250):
@@ -218,6 +269,13 @@ def solid(use, on, ok, islands):
     return M[ok]
 
 
+def flank(car, X, islands):
+    """Is there enough upright bodywork between the wheels for a whole animal?"""
+    sh = H.Sheet(X, islands); p = sh.p; y = np.abs(p[:, 1]); m = visible(car, islands)[sh.ok] & (sh.n[:, 1] > .5) & (y > .72 * np.percentile(y, 98)) & (p[:, 0] > -.2) & (p[:, 0] < .15)
+    z, b = p[m, 2], ((p[m, 0] + .2) / .35 * 12).astype(int); tall = [np.ptp(np.percentile(z[b == i], (3, 97))) for i in range(12) if (b == i).sum() > 50]
+    return bool(tall) and bool(np.median(tall) > TALL)
+
+
 def lonely(sh, use, near=.03, few=300):
     """Panels that would carry the figure with nothing like them on the other side: an inner wall measured in the wrong place."""
     from scipy.spatial import cKDTree
@@ -253,7 +311,7 @@ def scraps(on, X, islands, share=.04, gap=.02):
     return bad
 
 
-def wrap(png, car, X, islands, tilt=28, log=lambda m: None, whole=False):
+def wrap(png, car, X, islands, tilt=28, log=lambda m: None, whole=False, big=False):
     """(N,N,4) template picture of the artwork on both sides and the (N,N) rim round it. Laid on as seen from the side and a little above: over the
     unwrapped sheet a figure folded across the car's shoulder and was unreadable from anywhere."""
     sh = H.Sheet(X, islands); p = sh.p; y = np.abs(p[:, 1]); W = np.percentile(y, 98); c, s_ = np.cos(np.radians(tilt)), np.sin(np.radians(tilt))
@@ -262,7 +320,7 @@ def wrap(png, car, X, islands, tilt=28, log=lambda m: None, whole=False):
     # walls hidden behind other bodywork (the inside of a rear fender) stay plain
     gx, gq = np.clip(((p[:, 0] + .7) / .006).astype(int), 0, 255), np.clip((q / .006).astype(int), 0, 127); near = np.zeros((2, 256, 128)); side = (p[:, 1] > 0).astype(int)
     np.maximum.at(near, (side, gx, gq), depth); hidden = (depth < near[side, gx, gq] - .05) & ~sh.fin
-    x0, q0, cell = p[:, 0].max(), q.max(), .004; shape = (int((q0 - q.min()) / cell) + 2, int((x0 - p[:, 0].min()) / cell) + 2); rooms = []
+    x0, q0, cell = p[:, 0].max(), q.max(), .004; shape = (int((q0 - q.min()) / cell) + 2, int((x0 - p[:, 0].min()) / cell) + 2); rooms, trails = [], []
     body = ~H.part(sh, "mirrors") & ~H.part(sh, "endplates"); good = ~hidden & body & visible(car, islands)[sh.ok] & (depth > near[side, gx, gq] - .02); face = np.clip((sh.n[:, 1] - .4) / .5, 0, 1) * np.where(y > .72 * W, 1, .5)          # the cabin's side is split by its window: the flanks first
              # a face on a flat top is only seen from above
     v = gaps(car, X); vq = v[:, 2] * c + (W - np.abs(v[:, 1])) * s_; void = np.zeros(shape, np.uint8); r_, c_ = ((q0 - vq) / cell).astype(int), ((x0 - v[:, 0]) / cell).astype(int); k_ = (np.abs(v[:, 1]) > .6 * W) & (r_ >= 0) & (r_ < shape[0]) & (c_ >= 0) & (c_ < shape[1])
@@ -273,8 +331,8 @@ def wrap(png, car, X, islands, tilt=28, log=lambda m: None, whole=False):
         m = good & (side == f); g = np.zeros(shape, np.float32); np.maximum.at(g, (((q0 - q[m]) / cell).astype(int), ((x0 - p[m, 0]) / cell).astype(int)), face[m]); g = cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((3, 3)))
         far = np.zeros(shape, np.float32); np.maximum.at(far, (((q0 - q[m]) / cell).astype(int), ((x0 - p[m, 0]) / cell).astype(int)), depth[m].astype(np.float32)); far = cv2.morphologyEx(far, cv2.MORPH_CLOSE, np.ones((3, 3)))
         step = cv2.dilate(far, np.ones((3, 3))) - cv2.erode(np.where(far > 0, far, 9), np.ones((3, 3))) > .03          # the bodywork steps in or out: a face laid across it falls apart
-        g = np.where(step & (far > 0), -.5, g); g[void] = HOLE; g[:, max(int((x0 + .33) / cell), 0):] = 0; rooms.append(g)          # never behind the rear wheel: a skull on the bumper's corner (2026-12-23)
-    s, dx, dq, fit = spot(im, np.minimum(*rooms), cell, whole); u = (x0 - dx - p[:, 0]) / s; t = (q0 - dq - q) / s; log(f"artwork {s * w:.0%} of the car's length, {fit:.0%} on clear bodywork")
+        trails.append((g > 0).astype(np.float32)); g = np.where(step & (far > 0), -.5, g); g[void] = HOLE; g[:, max(int((x0 + .33) / cell), 0):] = 0; rooms.append(g)          # never behind the rear wheel: a skull on the bumper's corner (2026-12-23)
+    s, dx, dq, fit = (stretch(im, np.minimum(*rooms), np.minimum(*trails), cell) if big else ()) or spot(im, np.minimum(*rooms), cell, whole); u = (x0 - dx - p[:, 0]) / s; t = (q0 - dq - q) / s; log(f"artwork {s * w:.0%} of the car's length, {fit:.0%} on clear bodywork")
     on = lambda: body & (u >= 0) & (u < w - 1) & (t >= 0) & (t < h - 1)
     use = on() & ~hidden; mid = np.median(depth[use & good & (u < .6 * w)]); use &= depth > mid - .07          # what lies further in would show a second, torn copy from above
     mir = T.mirror_fn(car, islands); paired = np.unique(islands[mir(islands, fill=-1) > 0]) if mir else np.unique(sh.isl)
@@ -282,5 +340,9 @@ def wrap(png, car, X, islands, tilt=28, log=lambda m: None, whole=False):
     im[..., :3] *= im[..., 3:] / 255; ys, xs = np.nonzero(sh.ok); mu, mt = np.full((2,) + X.shape[:2], -9, np.float32)
     mu[ys[use], xs[use]] = u[use]; mt[ys[use], xs[use]] = t[use]; out = cv2.remap(im, mu, mt, cv2.INTER_LINEAR, borderValue=0); al = out[..., 3:]
     rim = cv2.remap(rim, mu, mt, cv2.INTER_LINEAR, borderValue=0) > .5
+    if big:          # the race number keeps its place clear, in the body's colour or on a panel (plates.py)
+        from .plates import panel
+        gap = np.max([panel(b, islands) for b in boxes(car, islands, X)] or [np.zeros(islands.shape)], 0); hid = (gap > 0) & (al[..., 0] > 0); al = al * (1 - gap)[..., None]
     gone = scraps((al[..., 0] > 60) | rim, X, islands); al = np.where(gone[..., None], 0, al); rim &= ~gone
+    if big: rim = np.where(hid, 2, rim).astype(np.uint8)          # 2: the number's place, all in one colour
     return np.dstack([np.where(al > 0, out[..., :3] * 255 / np.maximum(al, 1), 0), al]).clip(0, 255).astype(np.uint8), rim

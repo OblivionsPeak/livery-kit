@@ -103,7 +103,8 @@ Taking them is about five minutes and four presses of F9. [Adding a car](docs/ad
 Things a brief understands:
 
 - **Colours** by name, main colour first. "gold trim", "orange accents".
-- **Artwork**: "a roaring tiger on each side", "a shark".
+- **Artwork**: "a roaring tiger on each side", "a shark". Say "big", "charging" or "running" and a four-legged animal or a dragon is drawn whole along the side,
+  on cars with tall sides (GT cars). Low prototypes get its head.
 - **Shapes and patterns**: "two cream stripes along the sides", "a navy stripe down the middle", chevrons, a two-tone split, tiger stripes, camouflage,
   honeycomb, veins, lightning, hot rod flames. "A gold pattern over the top" leaves the choice to Forge.
 - **Themes**: "rat rod", "hot rod", "barn find", "muscle car", "british racing", "classic rally", "low rider", "stealth", "cyberpunk", "synthwave", "steampunk",
@@ -118,7 +119,8 @@ Things a brief understands:
 
 - Without the better animals step above it cannot tell whether an animal looks right. It redraws artwork that is too dark or too small, but a hornet may still look like a beetle. Click the car, then **Side artwork > Draw again**.
 - Artwork that crosses a panel gap can be a little out of line there.
-- The race number is drawn by iRacing. Forge keeps artwork away from it and checks that it can be read, but look at it in the sim. On a yellow or striped car it can be hard to read.
+- The race number is drawn by iRacing. Forge leaves room for it in the artwork and puts a panel under it where the paint would hide it, but look at it in the sim.
+- Dark animals can get lost where they cross dark paint, and a horn or snout that lands on a vent is broken up by it.
 - Lightning and veins cover the whole car, even when the brief says "down the sides".
 - No sponsor logos. Add those in your paint program: the finished sheet is `liveries/<car>/<name>/out/car.tga`.
 

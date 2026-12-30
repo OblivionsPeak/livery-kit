@@ -131,28 +131,38 @@ def colours(words, subjects):
     made a burgundy car yellow, 2026-12-23). An area nobody named gets a close shade of the body, so nothing is a colour the brief did not ask for."""
     parts, rest = H.named(A.plan(words)[0]); own = list(dict.fromkeys(c.lower() for c in re.findall(A._C, rest, re.I)))
     if not own: own = ["white"]
-    more = [c for c in dict.fromkeys([p[0] for p in parts] + [c.lower() for s in subjects for c in re.findall(A._C, s, re.I)]) if c not in own]
-    body = A.rgb(own[0]); shade = near(body, own[0]); extra = [A.rgb(c) for c in (own[1:] + more[:1])[:2]] if len(own) > 1 else [A.rgb(c) for c in more[:1]]
+    more = [c for c in dict.fromkeys([p[0] for p in parts] + [c.lower() for s in subjects if len(own) < 2 for c in re.findall(A._C, s, re.I)]) if c not in own]
+    body = A.rgb(own[0]); shade = near(body, own[0]); extra = [A.rgb(c) for c in (own[1:] + more[:1])[:2]] if len(own) > 1 else [A.rgb(c) for c in more[:1]]          # accents are named: a red dragon's red took half a white and black BMW and hid the dragon (2026-12-30)
     if len(extra) == 2: return [body, *extra]
     if len(extra) == 1: return [body, shade, extra[0]]
     far = next((i["to"] for i in A.plan(words)[1] if i["kind"] == "fade"), None)          # yellow into black: black is a colour of this car
     return [body, shade, A.rgb(far) if far else near(shade, own[0])]
 
 
-def rank(p, islands, X, brief, figure, grade=None):
+SPARE = .13          # of the bodywork: the most a colour may take that the brief gives only to the artwork or a part
+
+
+def borrowed(words, subjects):
+    """Is the third area's colour named for the artwork or a part only? "A white car with a red dragon and red mirrors" came out half red (Dallara, 2026-12-30)."""
+    parts, rest = H.named(A.plan(words)[0]); own = {c.lower() for c in re.findall(A._C, rest, re.I)}
+    return len(own) < 3 and bool(({p[0] for p in parts} | {c.lower() for s in subjects if len(own) < 2 for c in re.findall(A._C, s, re.I)}) - own)
+
+
+def rank(p, islands, X, brief, figure, grade=None, spare=False):
     """Layout numbers, best first: the body colour leads, all three areas count, and artwork stands on one colour. Among the good ones the brief
     decides, so not every car wears the same one. grade: judge.grade() of each layout in the brief's own colours with the artwork on it; then only
-    layouts about as good as the best are good."""
-    seen = np.isfinite(X[..., 0]) & (islands > 0); x, y = X[..., 0][seen], np.abs(X[..., 1][seen]); W = np.percentile(y, 98); flank = (y > .72 * W) & (x < -.02) & (x > -.34); score, calm = [], []
+    layouts about as good as the best are good. spare: borrowed(), then layouts with a small third area come first."""
+    seen = np.isfinite(X[..., 0]) & (islands > 0); x, y = X[..., 0][seen], np.abs(X[..., 1][seen]); W = np.percentile(y, 98); flank = (y > .72 * W) & (x < -.02) & (x > -.34); score, calm, third = [], [], []
     for a in p:
         v = a[seen]; s = np.sort(np.bincount(v, minlength=3) / len(v))[::-1]; big = np.bincount(v, minlength=3).argmax()
-        q = 1 - abs(s[0] - .6) - 2 * max(0, .06 - s[2]) - (max(0, .12 - s[1]))
+        third.append(s[2]); q = 1 - abs(s[0] - .6) - 2 * max(0, .06 - s[2]) - (max(0, .12 - s[1]))
         calm.append(np.bincount(v[flank], minlength=3).max() / max(flank.sum(), 1)); q += .8 * calm[-1] * figure
         bare = s[1] < .1 or s[2] < .015; score.append(q - 2 * bare); calm[-1] *= not bare                   # hardly a layout: nothing to see but the body
     order = np.argsort(score)[::-1]; good = max(4, len(order) // 2)
     if figure: order = np.array(sorted(order, key=lambda i: calm[i] < .65)); good = min(good, max(4, sum(c >= .65 for c in calm)))          # a skull across yellow slashes was lost (2026-12-23)
     if grade is not None:
-        total = np.asarray(score) + 2 * np.asarray(grade); order = np.argsort(total)[::-1]; good = max(1, int((total >= total.max() - .25).sum()))
+        total = np.asarray(score) + 2 * np.asarray(grade) - 1000 * (spare & (np.asarray(third) > SPARE)); order = np.argsort(total)[::-1]; good = max(1, int((total >= total.max() - .25).sum()))
+    if spare and any(third[i] <= SPARE for i in order[:good]): keep = [i for i in order[:good] if third[i] <= SPARE]; order = np.array([*keep, *(i for i in order if i not in keep)]); good = len(keep)
     g = np.random.default_rng(int(hashlib.md5(brief.encode()).hexdigest()[:8], 16))
     return [int(i) for i in [*g.permutation(order[:good]), *order[good:]]]
 

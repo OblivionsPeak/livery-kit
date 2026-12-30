@@ -6,6 +6,7 @@ import cv2, numpy as np
 from . import transfer as T, views as V
 
 FILE = "numbers.npz"; EVERY = 2          # every second texel is plenty
+EVEN = 12          # grey levels across a number place with nothing in it
 NUMBER, ART, BARE, DARK, SMALL = .35, .5, .055, .65, .0065          # below: a fault. Set on the liveries judged in the sim up to 2026-12-23
 
 
@@ -26,7 +27,36 @@ def boxes(car, islands, X):
     for i in range(1, c.max() + 1):
         dx, dy = shift.get(str(i), (0, 0)); m = np.roll(c == i, (dy, dx), (0, 1))
         if (m & ok).sum() > .5 * m.sum() > 150: out.append(m)
+    return [m for m in out if not empty(m, seen(car))]
+
+
+def dark(car):
+    """Does this car wear its number in black? The Caterham does."""
+    return json.loads((V.R / f"cars/{car}/car.json").read_text(encoding="utf-8")).get("number_dark", False)
+
+
+@lru_cache(4)
+def seen(car):
+    """[(screen y, screen x, texel y, texel x, picture)] per calibrated view: the grey car with the number the sim drew on it."""
+    from .sweep import all_views
+    out = []
+    for v in (all_views(car).values() if (V.R / f"cars/{car}/local/views/views.json").is_file() else ()): ys, xs = np.nonzero(v["mask"]); out.append((ys, xs, *V.texel_index(v, ys, xs), v["grey"].mean(-1)))
     return out
+
+
+def spread(m, views):
+    """Grey levels across a number place in the view that shows it best, None if none does. Digits are no paint to a view, so the whole patch round its paint is read."""
+    best, out = 400, None
+    for ys, xs, ty, tx, g in views:
+        k = m[ty, tx]
+        if k.sum() <= best: continue
+        best = k.sum(); a = np.zeros(g.shape, np.uint8); cv2.fillConvexPoly(a, cv2.convexHull(np.stack([xs[k], ys[k]], 1).astype(np.int32)), 1); out = float(np.ptp(np.percentile(g[a > 0], (4, 96))))
+    return out
+
+
+def empty(m, views):
+    """A number place in the template that the sim leaves blank (the Temerario's nose). A long strip is the driver's name, which screenshots don't show."""
+    ys, xs = np.nonzero(m); s = None if max(np.ptp(ys), np.ptp(xs)) > 2 * min(np.ptp(ys), np.ptp(xs)) else spread(m, views); return s is not None and s < EVEN
 
 
 @lru_cache(4)
@@ -37,8 +67,7 @@ def places(car):
     from .sweep import all_views
     isl = np.load(V.R / f"cars/{car}/islands.npz")["islands"]; X = xyz(car, isl, lambda *a: None); see = visible(car, isl) & np.isfinite(X[..., 0]) & (isl > 0); y = np.abs(X[..., 1]); wide = .6 * np.percentile(y[see], 98); s = np.s_[::EVERY, ::EVERY]
     at = [V.texel_index(w, *np.nonzero(w["mask"])) for w in all_views(car).values()]; ty, tx = np.concatenate([a[0] for a in at]), np.concatenate([a[1] for a in at]); k = see[ty, tx] & (y[ty, tx] > wide); ty, tx = ty[k][::3], tx[k][::3]; r = X[ty, tx, 0] < -.05          # by texels, hidden inner walls made a plain gold side look busy
-    dark = json.loads((V.R / f"cars/{car}/car.json").read_text(encoding="utf-8")).get("number_dark", False)          # the Caterham wears its number in black
-    return {"dark": dark, "X": X[s], "numbers": [(m[s], float(np.median(X[..., 0][m & np.isfinite(X[..., 0])]))) for m in boxes(car, isl, X)], "see": see[s], "rear": (ty[r] // EVERY, tx[r] // EVERY), "side": (ty // EVERY, tx // EVERY)}
+    return {"dark": dark(car), "X": X[s], "numbers": [(m[s], float(np.median(X[..., 0][m & np.isfinite(X[..., 0])]))) for m in boxes(car, isl, X)], "see": see[s], "rear": (ty[r] // EVERY, tx[r] // EVERY), "side": (ty // EVERY, tx // EVERY)}
 
 
 def busy(L, at, off):

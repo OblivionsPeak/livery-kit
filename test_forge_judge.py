@@ -52,6 +52,32 @@ class Choice(unittest.TestCase):
         X = np.random.default_rng(0).uniform(-.5, .5, (60, 60, 3)); isl = np.ones((60, 60), int); p = [np.random.default_rng(i).choice(3, (60, 60), p=(.6, .3, .1)) for i in range(6)]
         for best in (1, 4): self.assertEqual(Y.rank(p, isl, X, "b", True, [2. if i == best else 0. for i in range(6)])[0], best)
 
+    def test_a_low_head_with_long_streaks_is_drawn_larger_but_its_face_stays_clear(self):
+        im = np.zeros((100, 210, 4), np.uint8); im[:, :95, 3] = 255; im[40:60, 95:, 3] = 255; room = np.zeros((60, 200), np.float32); room[10:46, 60:90] = 1          # a door as tall as .144, a wheel right behind it
+        k, x, y, fit = F.spot(im, room, .004); self.assertGreater(100 * k, F.LOW); self.assertLess(100 * k, F.FULL + .01); self.assertGreaterEqual(x, .236); self.assertLessEqual(x + 95 * k, .37)
+        room[:] = 0; room[20:42, 60:90] = 1; self.assertLess(100 * F.spot(im, room, .004)[0], F.LOW)          # no room for a taller face: as before
+
+    def test_red_named_only_for_the_dragon_stays_small(self):
+        X = np.random.default_rng(0).uniform(-.5, .5, (60, 60, 3)); isl = np.ones((60, 60), int); g = np.random.default_rng(1); p = [g.choice(3, (60, 60), p=q) for q in ((.44, .33, .23), (.7, .22, .08), (.5, .3, .2), (.68, .26, .06), (.45, .3, .25))]
+        self.assertTrue(Y.borrowed("a white car and red mirrors", ["red dragon"])); self.assertFalse(Y.borrowed("orange body with black accents", ["rhino"])); self.assertFalse(Y.borrowed("white body with red accents, red mirrors", ["red dragon"]))
+        for grades in (None, [9., 0., 5., 0., 9.]): self.assertIn(Y.rank(p, isl, X, "b", True, grades, True)[0], (1, 3))
+        self.assertEqual(sorted(Y.rank(p, isl, X, "b", True, None, True)), list(range(5)))
+
+    def test_named_accents_keep_the_artworks_colour_off_the_body(self):
+        red = Y.A.rgb("red"); self.assertNotIn(red, Y.colours("white car with black accents", ["red dragon"])); self.assertFalse(Y.borrowed("white car with black accents", ["red dragon"])); self.assertIn(red, Y.colours("white car", ["red dragon"]))
+
+    def test_a_whole_animal_gets_its_strip_only_over_paint_like_itself(self):
+        a = np.zeros((20, 30, 4), np.uint8); a[5:15, 5:25] = (200, 20, 25, 255); rim = np.ones((20, 30), np.uint8); rim[:, 20:] = 2; lb = np.zeros((20, 30), int); lb[:, 10:] = 1
+        self.assertEqual(F.needed(rim, a, lb, [(15, 15, 15), (205, 25, 30)])[0, [0, 15, 25]].tolist(), [False, True, True])
+
+    def test_only_a_big_or_moving_animal_is_drawn_whole(self):
+        for b in ("white car with a big red dragon on each side", "orange body, a charging rhino on each side", "black car with a large tiger graphic on each side"): self.assertTrue(F.big(b), b)
+        for b in ("black car, a big tiger head on each side", "a big black car with a wolf on each side", "red car, a big scorpion on each side", "white car"): self.assertFalse(F.big(b), b)
+
+    def test_a_whole_animal_runs_under_the_number_and_over_the_arch_with_its_face_clear(self):
+        im = np.zeros((100, 300, 4), np.uint8); im[..., 3] = 255; room = np.zeros((60, 250), np.float32); room[10:50, 80:220] = 1; trail = room.copy(); room[20:35, 125:145] = F.HOLE
+        k, x, y, fit = F.stretch(im, room, trail, .004); self.assertGreater(300 * k, .4); self.assertGreater(fit, .95); self.assertLessEqual(x + F.FACE * 300 * k, .505); self.assertEqual(F.stretch(im, room * 0, trail, .004), ())
+
     def test_a_figure_keeps_its_face_off_a_port(self):
         im = np.zeros((100, 200, 4), np.uint8); im[..., 3] = 255; room = np.ones((60, 150), np.float32); room[25:30, 20:25] = F.HOLE
         k, x, y, fit = F.spot(im, room, .004); self.assertGreater(fit, .99); self.assertFalse(x < 22 * .004 < x + 100 * k and y < 27 * .004 < y + 100 * k)

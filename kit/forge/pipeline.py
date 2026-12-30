@@ -112,12 +112,12 @@ def layouts(car, P, brief, seeds, view, log=print, faults=(), logos=None):
     if pats is None or not Y.wanted(brief, words, shapes_): return []
     islands = np.load(V.R / f"cars/{car}/islands.npz")["islands"]; X = xyz(car, islands, log); cols = Y.colours(words, subjects); m = Y.NUMBER.search(brief); vs = {k: V.load(car, k) for k in V.order(car)}
     if m and int(m[1]) >= len(pats): raise ValueError(f"there is no layout {m[1]} for this car: 0 to {len(pats) - 1}")
-    figs, sheets = [], []
+    figs, sheets = [], []; run = F.big(brief) and F.flank(car, X, islands)
     for s in subjects:          # drawn before the layout is chosen: only then can it be chosen to suit the artwork
-        g = {"subject": s, "seed": seeds[0], "on": [[int(c) for c in x] for x in cols[:2]], "faults": list(faults)}
-        try: sheets.append(F.wrap(F.draw(s, g["on"], P, g["seed"], log, faults), car, X, islands, log=log, whole=F.whole(s))[0]); figs.append(g)
+        g = {"subject": s, "seed": seeds[0], "on": [[int(c) for c in x] for x in cols[:2]], "faults": list(faults), **({"run": True} if run else {})}
+        try: sheets.append(F.wrap(F.draw(s, g["on"], P, g["seed"], log, faults, run), car, X, islands, log=log, whole=F.whole(s), big=run)[0]); figs.append(g)
         except RuntimeError as e: log(f"artwork left out of the choice: {e}")
-    order = [int(m[1])] if m else Y.rank(pats, islands, X, f"{brief}|{seeds[0]}", bool(subjects), grades(car, pats, islands, X, [A.shine(c, f) for c, f in zip(cols, map(finishes(A.plan(words)[0], np.array(cols, np.uint8), (3, 2, 1)).get, range(3)))], Y.lone(words), sheets, G.placed(logos) if logos else ())); outs, used = [], {}
+    order = [int(m[1])] if m else Y.rank(pats, islands, X, f"{brief}|{seeds[0]}", bool(subjects), grades(car, pats, islands, X, [A.shine(c, f) for c, f in zip(cols, map(finishes(A.plan(words)[0], np.array(cols, np.uint8), (3, 2, 1)).get, range(3)))], Y.lone(words), sheets, G.placed(logos) if logos else ()), Y.borrowed(words, subjects)); outs, used = [], {}
     for s, i in zip(seeds, order):
         lb, pal = Y.sheet(pats[i], islands, X, cols, vs, car, Y.lone(words)); f = P / f"hero_{s}.png"; Image.fromarray(V.render(view, pal[np.maximum(lb, 0)])).save(f); outs.append(f); used[f.name] = i
     b = json.loads((P / "brief.json").read_text(encoding="utf-8")); b["layouts"] = used; b.update({"figures": figs} if figs else {}); (P / "brief.json").write_text(json.dumps(b, indent=1), encoding="utf-8")
@@ -355,6 +355,8 @@ def build_sweep(car, L, P, hero_png, brief, logos=None, log=print):
           "figures": (brief.get("figures") if at is not None else None) or [{"subject": s, "seed": 1, "on": [[int(c) for c in x] for x in pal[np.argsort(share)[::-1][:2]]]} for s in figures]}
     if at is not None and len(pal) > 1 and np.array_equal(pal[1], A.quiet(pal[0])):          # the close shade ends in the same colour as the body
         st["art"] += [{**a, "colour": 1} for a in st["art"] if a["kind"] == "fade" and a["colour"] == 0]
+    if (at is None or not brief.get("figures")) and F.big(brief.get("brief", "")):
+        for g in st["figures"]: g["run"] = F.flank(car, xyz(car, islands, log), islands)
     if figures and not shapes_ and not st["art"] and A.bare(words, brief.get("brief", "")):
         k = 0 if at is not None else int(np.bincount(lb[lb >= 0]).argmax()); st["art"] = [{"colour": k, "kind": "topo", "to": A.quiet(pal[k]), "quiet": True}]; log("nothing on the body beside the artwork: quiet contour lines added")
     said = finishes(A.plan(words)[0], pal, share)          # "metallic gold contour lines, gold mirrors": all the gold is metallic
@@ -382,14 +384,15 @@ def finish(car, L, lb, st, tiles, views, log=print):
     drawn = []
     for g in st.get("figures") or []:
         from .space import xyz
-        try: a, rim = F.wrap(F.draw(g["subject"], g["on"], P, g["seed"], log, g.get("faults", ())), car, xyz(car, islands, log), islands, log=log, whole=F.whole(g["subject"]))
+        try: a, rim = F.wrap(F.draw(g["subject"], g["on"], P, g["seed"], log, g.get("faults", ()), g.get("run", False)), car, xyz(car, islands, log), islands, log=log, whole=F.whole(g["subject"]), big=g.get("run", False))
         except RuntimeError as e: log(f"artwork left out: {e}"); report.append({"kind": "artwork missing", "art": g["subject"], "left": True}); continue
         drawn.append((g["subject"], a)); body = int(np.bincount(lb[lb >= 0]).argmax()); c = F.ring(a, pal, body, [i["to"] for i in st.get("art") or [] if i["kind"] == "fade" and i["colour"] == body])
         if c is not None:
             log(f"outline round the artwork: #{c[0]:02x}{c[1]:02x}{c[2]:02x}")
             if c not in pal.tolist(): pal = np.vstack([pal, c]).astype(np.uint8); st = {**st, "share": [*st["share"], 0.], "lines": [*st["lines"], False]}
             body = pal.tolist().index(c); st = {**st, "exact": sorted({*st.get("exact", ()), body})}
-        lb = np.where(rim & (lb >= 0), body, lb)
+        if g.get("run") and c is None: rim = F.needed(rim, a, lb, pal)
+        lb = np.where((rim > 0) & (lb >= 0), body, lb)
     said = A.plan(F.plan(W.plan(st["brief"].get("brief", ""))[0])[0])[0]          # "metallic gold contour lines" is not about a palette colour
     write_recipe(car, L, lb, pal, st["share"], islands, st["hero"], {**st["brief"], "finish_words": said}, np.array(st["lines"], bool), {int(k): v for k, v in st.get("finish", {}).items()}, st.get("exact", ()))
     if (st.get("layout") if st.get("layout") is not None else -1) >= 0:
@@ -414,13 +417,19 @@ def finish(car, L, lb, st, tiles, views, log=print):
             Image.fromarray(A.past(a, islands)).save(L / f"art/forge_figure{n}.png"); rec.setdefault("art", {})[f"figure{n}"] = {"file": f"art/forge_figure{n}.png"}
             rec["steps"].append({"op": "texture", "note": what, "art": f"figure{n}"})
         f.write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    from . import plates, logos as G
+    from .space import xyz
+    f = L / "recipe.json"; rec = json.loads(f.read_text(encoding="utf-8")); plate = plates.sheet(car, islands, xyz(car, islands, log), G.beneath(L, rec, lb, pal), [*pal.tolist(), *(a["to"] for a in st.get("art") or [] if a["kind"] == "fade")])
+    if plate is not None:
+        Image.fromarray(plate).save(L / "art/forge_plates.png"); rec.setdefault("art", {})["plates"] = {"file": "art/forge_plates.png"}; rec["steps"].append({"op": "texture", "note": "number panels", "art": "plates"})
+        f.write_text(json.dumps(rec, indent=1), encoding="utf-8"); log("panels under the race numbers: the paint hid them")
     if sheen or st.get("worn") or drawn or metal:
         f = L / "recipe.json"; rec = json.loads(f.read_text(encoding="utf-8")); sp = np.zeros(lb.shape + (4,), np.float32)
         for name, t in sheen.items(): sp[..., :3] = np.where(t[..., None] > 0, MATS[name], sp[..., :3]); sp[..., 3] = np.maximum(sp[..., 3], t)
         if metal:                       # panels never seen in our colour may take the finish without it: the 963's engine vents mirrored the sky blue
             from .space import xyz
             un = (lb >= 0) & np.isnan(xyz(car, islands, log)[..., 0]); sp[un] = [*MATS["gloss"], 1]
-        for _, a in drawn: t = a[..., 3:].astype(np.float32) / 255; sp = np.dstack([np.where(t > 0, MATS["gloss"], sp[..., :3]), np.maximum(sp[..., 3:], t)])          # artwork is gloss, whatever it lies on
+        for a in [a for _, a in drawn] + [plate] * (plate is not None): t = a[..., 3:].astype(np.float32) / 255; sp = np.dstack([np.where(t > 0, MATS["gloss"], sp[..., :3]), np.maximum(sp[..., 3:], t)])          # artwork is gloss, whatever it lies on
         if st.get("worn"):
             from .space import xyz
             col, w = W.sheets(xyz(car, islands, log), islands, st["worn"]); Image.fromarray(A.past(col, islands)).save(L / "art/forge_worn.png")
