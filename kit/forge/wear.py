@@ -3,18 +3,20 @@ rearward. One colour sheet over everything and one spec sheet (bare metal shines
 import re
 import numpy as np, cv2
 from scipy import ndimage as ndi
-from . import art as A
+from . import art as A, themes
 
-WANT = re.compile(r",?\s*(?:\b(?:with|and) )*(?:an? )?(?:(?P<s>slightly|lightly|light|subtly|subtle|heavily|heavy|badly|very) )?\b(?:battle[- ]?worn|worn|weathered|battered|scratched|chipped|distressed)\b(?: and (?:worn|weathered|battered|scratched|chipped|distressed)\b)?(?: (?:paint(?:work)?|finish|look|effect|edges))?", re.I)
+WANT = re.compile(r",?\s*(?:\b(?:with|and) )*(?:some )?(?P<bare>\b(?:bare|raw|exposed) (?:metal|steel)\b(?: (?:is )?(?:shining|showing|peeking|coming|poking|visible|gleaming)(?: through)?)|\bpatina\b)|,?\s*(?:\b(?:with|and) )*(?:an? )?(?:(?P<s>slightly|lightly|light|subtly|subtle|heavily|heavy|badly|very) )?\b(?:battle[- ]?worn|worn|weathered|battered|scratched|chipped|distressed)\b(?: and (?:worn|weathered|battered|scratched|chipped|distressed)\b)?(?: (?:paint(?:work)?|finish|look|effect|edges))?", re.I)
 STEEL, SPEC = (158, 160, 163), (225, 95, 255)
 
 
 def plan(brief):
     """(brief without the wear, 0 none .. 1 heavy)."""
-    m = WANT.search(brief)
-    if not m: return brief, 0.0
-    s = (m["s"] or "").lower(); rest = brief[:m.start()] + (", " if m[0].startswith(",") and brief[m.end():m.end() + 1] not in ("", ",", ".") else " ") + brief[m.end():]
-    return re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", rest)).strip(" ,"), .3 if s[:5] in ("sligh", "light", "subtl") else 1.0 if s in ("heavily", "heavy", "badly", "very") else .6
+    brief, amount = themes.plan(brief)[0], 0.0
+    while m := WANT.search(brief):
+        s = (m["s"] or "").lower(); amount = max(amount, .3 if s[:5] in ("sligh", "light", "subtl") else 1.0 if m["bare"] or s in ("heavily", "heavy", "badly", "very") else .6)
+        brief = brief[:m.start()] + (", " if m[0].startswith(",") and brief[m.end():m.end() + 1] not in ("", ",", ".") else " ") + brief[m.end():]
+        brief = re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", brief)).strip(" ,")
+    return brief, amount
 
 
 def speckle(shape, size, seed):

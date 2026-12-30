@@ -1,8 +1,9 @@
 """Hard-edged graphics drawn by code in car space: chevrons, triangles, side slashes, stripes down the centre or along the sides, a diagonal two-tone split, tiger stripes,
-veins, honeycomb, lightning, camouflage. klein
+veins, honeycomb, lightning, hot rod flames, camouflage. klein
 turns these into blobs; here each is one shape across every panel, alike on both sides."""
 import hashlib, re
 import numpy as np
+from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 from . import art as A, shapes as H
 
@@ -13,6 +14,7 @@ _LIST = rf"{A._C}(?:(?:,? and |, ){A._C})?(?:(?:,? and |, ){A._C})?(?:(?:,? and 
 _BETWEEN = rf"(?:,?(?: and| with)? (?:an? )?(?:(?:thin|fine|narrow|sharp|bold) )*{A._C} (?:pin)?(?:line|stripe) (?:between(?: them| the two| the halves)?|dividing them|separating them|along the split))?"
 _OVER = r"(?: (?:laid|painted|drawn|running|going|placed|put))?(?: (?:over (?:the )?top(?: of (?:it|that))?|on top(?: of (?:it|that))?|(?:all )?(?:over|across|on) (?:it|(?:the )?(?:(?:whole|entire) )?(?:car|body|bodywork))|all over(?: it)?|(?:down|along|on) (?:the |each |both )*(?:sides?|flanks?)))?"
 WANT = {"lines": re.compile(rf",?\s*(?:\b(?:with|and) )*(?P<how>{_AD}){_COL} {_AD}stripes?\b (?:running |going )?(?:along|on|across|down) (?:the |each |both )*(?:sides?|flanks?)\b", re.I),
+        "flames": re.compile(rf",?\s*(?:\b(?:with|and|in|has|having) )*{_AD}(?:{_LIST} )?(?:hot[ -]?rod |classic |old[ -]school |traditional )*{_AD}(?:flames?|flame ?jobs?)(?: (?:licks?|paint ?job|job|pattern|effect|design|graphics?))*\b(?P<at>(?: (?:coming|licking|running|flowing|going|sweeping|burning))?(?: back)?(?: (?:(?:on|over|from|off|at|down|along|across|up) (?:the |each |both |its )*(?:front(?: end)?(?: of (?:the |it)?(?:car)?)?|nose|hood|bonnet|sides?|flanks?|(?:whole |entire )?(?:car|body))|all over)(?: and (?:the )?(?:sides?|hood|bonnet|nose|front))?)?)", re.I),
         "veins": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}(?:veins?|cracks?|crackle|cracked|kintsugi|marble|marbled|spider ?webs?|webs?|webbing)(?: (?:veins?|lines?|pattern|effect|design))*\b{_OVER}", re.I),
         "honeycomb": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}(?:honeycombs?|hexagons?|hexagonal|hex)(?: (?:grid|mesh|pattern|effect|design|shapes))*\b{_OVER}", re.I),
         "lightning": re.compile(rf",?\s*(?:\b(?:with|and|in) )*{_AD}{_COL} {_AD}(?:lightning|thunder ?bolts?|electricity)(?: (?:bolts?|strikes?|streaks?|pattern|effect|design))*\b{_OVER}", re.I),
@@ -46,6 +48,7 @@ def plan(brief):
         if kind == "centre" and not (m["at"] or re.search(r"cent(?:re|er)|racing", m["how2"], re.I)): continue          # stripes elsewhere stay klein's
         cs = re.findall(A._C, m[0], re.I) if kind in ("camo", "lower") else [c for c in ((m[2], m[3]) if kind in ("centre", "lines") else m.groups()[:2]) if c]
         items.append({"kind": "split" if kind == "lower" else kind, "colours": [c.lower() for c in cs]}); stay = f"{cs[0]} body" if kind in ("split", "lower") else ""
+        if kind == "flames": items[-1].update(colours=[c.lower() for c in re.findall(A._C, m[0], re.I)][:3] or ["red", "orange", "yellow"], reach=.85 if re.search("side|flank|whole|entire|all over", m["at"], re.I) else .6)
         if kind == "pattern": items[-1]["kind"] = ("veins", "honeycomb")[int(hashlib.md5(brief.encode()).hexdigest(), 16) % 2]
         if kind == "lines": how = m["how"].lower(); items[-1].update(count=1 if m[0].lower().endswith("stripe") or "stripes" not in m[0].lower() else 3 if "three" in how else 2, half=.012 if re.search("wide|broad|thick|big|large|bold", how) else .0045 if re.search("thin|narrow|small", how) else .008)
         if kind == "centre":
@@ -70,6 +73,19 @@ def where(kind, sh, n, it={}):
         low = np.where(x > front - .14, z < edge, v > W + np.maximum(top - edge, .012)); low[off] = z[off] < edge[off]; low[sh.fin] = False
         out[:] = low.astype(int)                                                                # climbs towards the rear
         if n > 2: d = np.where(x > front - .14, z - edge, W + np.maximum(top - edge, .012) - v); out[~off & (np.abs(d) < .0055)] = 2          # a line between the halves
+        return out
+    if kind == "flames":          # hot rod licks from the nose back: a full front that splits into long tongues with round notches between them, in bands from the rim to the core.
+        # Placed by the angle round the car, so a lick runs over hood, shoulder and flank unbroken; klein's melted into camouflage from one view to the next (Caterham, 2026-12-27)
+        lev = np.full(len(p), -1.); fend = H.part(sh, "fenders")
+        def licks(m, a, back, reach, count, seed, solid):          # a: 0..1 across the licks, back: distance behind the front
+            g = np.random.default_rng(seed); cuts = np.linspace(0, 1, count + 1); cuts[1:-1] += g.uniform(-.2, .2, count - 1) / count; long = reach * np.where(np.arange(count) % 2, g.uniform(.5, .7, count), g.uniform(.85, 1, count)); notch = solid * g.uniform(.45, 1, count + 1)
+            t = np.clip(back / reach, 0, 1); a = np.clip(a + (.42 * np.sin(back / reach * 7.5 + 1) * t + .12 * np.sin(back / reach * 17)) / count, 0, .9999); i = np.clip(np.searchsorted(cuts, a, "right") - 1, 0, count - 1)
+            w = cuts[i + 1] - cuts[i]; u = (a - cuts[i]) / w; right = u > .5; n0 = notch[i + right]; s = np.clip((back - n0) / (long[i] - n0), 0, 1)
+            half = .5 * (1 - s ** .68); q = (half - np.abs(u - .5)) * w * count; lev[m] = np.where(back < n0, .5 + (n0 - back) / reach * 3, np.where((s < 1) & (q > 0), q, -1))
+        body = ~off & ~fend; ang = np.arctan2(y, np.maximum(z, 0) * W / max(np.percentile(z, 90), 1e-3)) / (np.pi / 2); licks(body, ang[body], np.maximum(front - x[body], 0), it.get("reach", .6), 7, 3, .17)
+        for k in np.unique(sh.isl[fend]):          # a wheel wing burns by itself
+            m = fend & (sh.isl == k); lo, hi = np.percentile(y[m], (1, 99)); fr, bk = np.percentile(x[m], (99.5, .5)); licks(m, np.clip((y[m] - lo) / (hi - lo), 0, 1), np.maximum(fr - x[m], 0), .9 * (fr - bk), 3, 5, .3 * (fr - bk))
+        for k in range(n): out[lev > (0, .06, .14)[k] if n > 1 else lev > 0] = k
         return out
     if kind == "centre":            # by the width of the car, so it stays straight over nose, roof and tail
         from .feature import lonely
@@ -167,5 +183,8 @@ def draw(lb, pal, lines, items, X, islands, rest, log=print, clear=None):
         if it["kind"] == "split": m &= np.isin(val, ks + [base])                                 # other named colours stay on top
         if clear is not None and it["kind"] in ("veins", "honeycomb", "lightning", "lines"): m &= ~clear[sh.ok]
         val[m] = np.asarray(ks)[w[m]]; log(f"{it['kind']}: {' and '.join(it['colours'])}, {m.mean():.0%} of the body")
-        if it["kind"] in ("triangles", "slash", "tiger", "veins", "honeycomb", "lightning", "lines") or it["kind"] == "split" and len(ks) > 2: drawn |= set(ks)          # long bands are better smoothed over the panel joints, small shapes would melt
-    out[sh.ok] = val; return out, pal, lines, sorted(drawn)
+        if it["kind"] in ("triangles", "slash", "tiger", "veins", "honeycomb", "lightning", "lines", "flames") or it["kind"] == "split" and len(ks) > 2: drawn |= set(ks)          # long bands are better smoothed over the panel joints, small shapes would melt
+    out[sh.ok] = val
+    if drawn:          # texels no camera saw take the shape beside them on their panel: body-coloured specks in a flame's solid front
+        d, j = ndi.distance_transform_edt(~sh.ok, return_indices=True); near = (d > 0) & (d < 40) & (islands > 0) & (islands[j[0], j[1]] == islands); near[near] = np.isin(out[j[0][near], j[1][near]], sorted(drawn)); out[near] = out[j[0][near], j[1][near]]
+    return out, pal, lines, sorted(drawn)

@@ -105,7 +105,9 @@ Things a brief understands:
 - **Colours** by name, main colour first. "gold trim", "orange accents".
 - **Artwork**: "a roaring tiger on each side", "a shark".
 - **Shapes and patterns**: "two cream stripes along the sides", "a navy stripe down the middle", chevrons, a two-tone split, tiger stripes, camouflage,
-  honeycomb, veins, lightning. "A gold pattern over the top" leaves the choice to Forge.
+  honeycomb, veins, lightning, hot rod flames. "A gold pattern over the top" leaves the choice to Forge.
+- **Themes**: "rat rod", "hot rod", "barn find", "muscle car", "british racing", "classic rally", "low rider", "stealth", "cyberpunk", "synthwave", "steampunk",
+  "post-apocalyptic", "warbird". Your own words win: "black rat rod with blue flames". The book is `kit/forge/themes.py`, one line a theme.
 - **Finishes**: gloss, satin, matte, metallic, chrome.
 - **Fades and textures**: "black fading into purple", carbon, contour lines, speed streaks, "worn".
 - **Layout**: "layout 7" picks one of the template's own patterns; "plain" uses none.

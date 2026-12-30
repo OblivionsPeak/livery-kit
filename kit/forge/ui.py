@@ -20,7 +20,7 @@ from kit.forge import pipeline, touchup, views
 ROOT = kit.root()
 NO_LOGOS = "No logos"
 BG, PANEL, INK, DIM, ACCENT = "#14171c", "#1d2229", "#e8eaed", "#8b93a1", "#c9a646"     # copied from app.py
-THUMB = 300
+THUMB = 420          # the widest a concept is shown
 
 
 def slug(text):
@@ -47,7 +47,7 @@ class Forge(tk.Tk):
         st.configure("TEntry", insertcolor=INK, bordercolor="#2a313b", lightcolor=PANEL, darkcolor=PANEL)
         for k, v in (("background", PANEL), ("foreground", INK), ("selectBackground", "#33405a"), ("selectForeground", INK)): self.option_add("*TCombobox*Listbox." + k, v)
         self.q = queue.Queue(); self.busy = False; self.grids = []; self.pick = None; self.livery_dir = None
-        self.auto_name = ""; self.ref = None; self.photos = []
+        self.auto_name = ""; self.ref = None; self.photos = []; self.fitted = None
 
         side = tk.Frame(self, bg=BG); side.pack(side="left", fill="y", padx=12, pady=12)
         self.b_cars = ttk.Button(side, text="Cars...", command=lambda: Cars(self)); self.b_cars.pack(anchor="w", fill="x", pady=(0, 8))
@@ -82,7 +82,7 @@ class Forge(tk.Tk):
         self.status.pack(anchor="w", pady=12)
 
         main = tk.Frame(self, bg=BG); main.pack(side="left", fill="both", expand=True, padx=(0, 12), pady=12)
-        self.thumbs = tk.Frame(main, bg=BG); self.thumbs.pack(fill="x")
+        self.thumbs = tk.Frame(main, bg=BG); self.thumbs.pack(fill="x"); main.bind("<Configure>", lambda e: self.fit(e.width))
         box = tk.Frame(main, bg=PANEL); box.pack(fill="both", expand=True, pady=(10, 0))
         self.board = tk.Canvas(box, bg=PANEL, highlightthickness=0)
         sb = ttk.Scrollbar(box, orient="vertical", command=self.board.yview); sb.pack(side="right", fill="y")
@@ -197,11 +197,20 @@ class Forge(tk.Tk):
         for w in self.thumbs.winfo_children(): w.destroy()
         self.grids, self.photos = list(grids), []
         for i, f in enumerate(self.grids):
-            im = Image.open(f); im.thumbnail((THUMB, THUMB))
-            ph = ImageTk.PhotoImage(im); self.photos.append(ph)
-            b = tk.Label(self.thumbs, image=ph, bg=BG, bd=0, highlightthickness=3, highlightbackground=BG, cursor="hand2")
-            b.grid(row=0, column=i, padx=4); b.bind("<Button-1>", lambda _e, i=i: self.select(i))
+            self.photos.append(Image.open(f).convert("RGB"))
+            b = tk.Label(self.thumbs, bg=BG, bd=0, highlightthickness=3, highlightbackground=BG, cursor="hand2")
+            b.grid(row=i // 4, column=i % 4, padx=4, pady=2); b.bind("<Button-1>", lambda _e, i=i: self.select(i))
+        self.fitted = None; self.fit(self.thumbs.master.winfo_width())
         if self.grids: self.status.configure(text="Click the best concept, then Build paint.")
+
+    def fit(self, width):
+        """All concepts in the room there is, four to a row: at a fixed 300 px the fourth hung out of the window, out of reach."""
+        if not self.grids: return
+        w = max(80, min(THUMB, width // min(len(self.grids), 4) - 14))          # 14: the frame round each and the gap between them
+        if w == self.fitted: return
+        self.fitted = w; self.shown = []
+        for im, b in zip(self.photos, self.thumbs.winfo_children()):
+            im = im.copy(); im.thumbnail((w, w)); self.shown.append(ImageTk.PhotoImage(im)); b.configure(image=self.shown[-1])
 
     def select(self, i):
         self.pick = i

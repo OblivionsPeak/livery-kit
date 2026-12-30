@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from .. import livery as livery_dir
-from . import views as V, transfer as T, art as A, feature as F, wear as W, geometry as Q
+from . import views as V, transfer as T, art as A, feature as F, wear as W, geometry as Q, themes
 
 CELL = (960, 540)
 KEEP = ("Keep the views, the car's exact shape, camera angles, windows, lights, wheels, tyres and the plain background exactly the same. "
@@ -83,10 +83,13 @@ def concept(car, livery, brief, ref=None, seeds=(1, 2, 3, 4), log=print, faults=
     """One full-size picture of the car per seed (hero_<seed>.png); build() paints the rest of the car from it."""
     from .comfy import Comfy
     from .sweep import hero_prompt, width
+    from . import layout as Y
     L = livery_dir(V.R, livery, car); P = L / "forge"; P.mkdir(parents=True, exist_ok=True)
     key = V.order(car)[0]; view = V.load(car, key); refim = Image.open(ref) if ref else None
     (P / "brief.json").write_text(json.dumps({"car": car, "brief": brief, "reference": str(ref) if ref else None, "view": key}, indent=1), encoding="utf-8")
     for w in A.unknown(F.plan(brief)[0]): log(f"WARNING: no colour called '{w}' here; add it to art.NAMES or use another word")
+    if said := themes.plan(brief)[1]: log(f"theme read as: {said}")
+    if ref and Y.flat(*Q.plan(F.plan(W.plan(brief)[0])[0])): log("the brief says it all: drawn by Forge itself, reference picture not used"); ref = None          # klein's try at it would only be traced back worse
     if not ref and (outs := layouts(car, P, brief, seeds, view, log, faults, logos)): return outs
     outs = []; drawn = A.plan(Q.plan(F.plan(W.plan(brief)[0])[0])[0])[0]          # fades and textures are drawn by code, klein paints them as one flat colour
     with Comfy(log) as c:

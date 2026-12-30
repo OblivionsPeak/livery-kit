@@ -53,6 +53,13 @@ class ForgeUITests(unittest.TestCase):
         for c in self.app.cars: self.assertTrue(views.order(c), c)
         self.assertIn("dallarap217", self.app.cars)
 
+    def test_every_concept_fits_in_the_window(self):          # the fourth hung out of it, out of reach (2026-12-27)
+        fs = []
+        for i in range(8): f = self.tmp / f"wide_{i}.png"; Image.new("RGB", (1600, 900), (20 * i, 0, 0)).save(f); fs.append(f)
+        for n, width in ((4, 950), (4, 600), (1, 950), (8, 950), (4, 2000)):
+            self.app.show_grids(fs[:n]); self.app.fit(width)
+            self.assertLessEqual(sum(p.width() + 14 for p in self.app.shown[:4]), width); self.assertEqual(len(self.app.shown), n); self.assertGreater(self.app.shown[-1].width(), 100)
+
     def test_design_it_for_me_needs_no_picking(self):
         self.app.brief.insert("1.0", "Blue sun"); self.app.brief_changed()
         with mock.patch.object(pipeline, "auto", side_effect=lambda car, livery, brief, log=print, logos=None: self.fake_build(car, livery + "-rev", None)) as a:

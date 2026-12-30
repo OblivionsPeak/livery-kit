@@ -13,7 +13,7 @@ NUMBER = re.compile(r",?\s*\b(?:with |in |on )?(?:template )?layout (\d+)\b", re
 FREE = re.compile(r"\b(?:solid|(?:over|across) the (?:whole|entire) (?:body|car)|body|bodywork|car|base|paint|livery|scheme|colou?rs?|racing|race|team|accents?|details?|trim|highlights?|metallic|matte|satin|gloss|glossy|chrome|pearl|bright|dark|light|deep|bold|sharp|modern|with|and|in|an?|the|of|on)\b", re.I)
 
 # how people talk when they type a brief: "I want a white car" describes no layout (Dallara, 2026-12-26)
-TALK = re.compile(r"^\s*(?:(?:hi|hey|please|can|could|you|i|we|would|like|want|need|give|make|create|design|build|paint|me|us|it)\b[ ,']*)+|\b(?:please|thanks|thank you|cool|nice|great|awesome|big|large|huge|some|something|that has|has)\b", re.I)
+TALK = re.compile(r"^\s*(?:(?:hi|hey|please|can|could|you|i|we|would|like|want|need|give|make|create|design|build|paint|me|us|it|look|like)\b[ ,']*)+|\b(?:please|thanks|thank you|cool|nice|great|awesome|big|large|huge|some|something|that has|has)\b", re.I)
 
 
 def extract(psd, log=print, soft=None):
